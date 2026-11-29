@@ -5,7 +5,7 @@ from celery.signals import setup_logging
 
 os.environ.setdefault(
     "DJANGO_SETTINGS_MODULE",
-    "qs_ai_saas.settings.production"
+    "qs_ai_saas.settings.development"
 )
 
 app = Celery("qs_ai_saas")

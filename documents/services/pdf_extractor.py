@@ -28,7 +28,7 @@ class PDFExtractorService:
             pos = None
             try:
                 pos = source.tell()
-            except (AttributeError, OSError):
+            except (AttributeError, OSError, ValueError):
                 pos = None
 
             if pos is not None:
