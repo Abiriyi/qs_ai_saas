@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from django.conf import settings
 from django.core.files.storage import default_storage
 from django.contrib import messages
 from django.contrib.auth import login
@@ -277,8 +278,19 @@ def project_detail(request, pk):
     # Handle additional drawing uploads from the project detail page.
     if request.method == "POST" and request.FILES.getlist("file"):
         uploaded_files = request.FILES.getlist("file")
+        max_upload_size = getattr(
+            settings,
+            "DOCUMENT_MAX_UPLOAD_SIZE",
+            100 * 1024 * 1024,
+        )
         created = []
         for uploaded_file in uploaded_files:
+            if uploaded_file.size > max_upload_size:
+                messages.error(
+                    request,
+                    f"File '{uploaded_file.name}' exceeds the maximum allowed size.",
+                )
+                continue
             if Path(uploaded_file.name).suffix.lower() != ".pdf":
                 messages.error(
                     request,

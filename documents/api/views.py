@@ -36,7 +36,7 @@ class DocumentUploadView(TenantAPIViewMixin, APIView):
         max_upload_size = getattr(
             settings,
             "DOCUMENT_MAX_UPLOAD_SIZE",
-            25 * 1024 * 1024,
+            100 * 1024 * 1024,  # 100 MB default for professional drawing sets
         )
 
         project_id = request.data.get("project_id")

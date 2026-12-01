@@ -239,9 +239,15 @@ EXTRACTION RULES:
 
         except Exception as exc:
 
-            raise RuntimeError(
-                f"AI request failed: {exc}"
-            ) from exc
+            # AI completely failed (rate limit, API error, network, etc.).
+            # Fall back to a template BoQ built from measurement_context.yaml
+            # with rates from rate_library.csv so the user is not left with
+            # a failed document.
+            logger.warning(
+                "AI generation failed: %s. Falling back to template BoQ.",
+                exc,
+            )
+            return self._build_fallback_boq(str(exc))
 
         try:
 
@@ -249,17 +255,92 @@ EXTRACTION RULES:
 
         except json.JSONDecodeError as exc:
 
-            raise ValueError(
-                "AI returned invalid JSON."
-            ) from exc
+            # AI returned invalid JSON — fall back to template BoQ rather than
+            # failing the whole document.
+            logger.warning(
+                "AI returned invalid JSON: %s. Falling back to template BoQ.",
+                exc,
+            )
+            return self._build_fallback_boq("AI returned invalid JSON")
 
         if "sections" not in data:
 
-            raise ValueError(
-                "AI response missing 'sections'."
+            logger.warning(
+                "AI response missing 'sections'. Falling back to template BoQ."
             )
+            return self._build_fallback_boq("AI response missing 'sections'")
 
         # Apply fallback defaults for any items with zero/missing values
         data = _apply_defaults(data, self.default_lookup)
+        data["_generation_method"] = "ai"
 
+        return data
+
+    def _build_fallback_boq(self, reason: str) -> dict:
+        """
+        Build a fallback BoQ from measurement_context.yaml default items when
+        AI generation completely fails. Rates are resolved from rate_library.csv
+        (via get_rate_from_library_with_fallback) with YAML defaults as last
+        resort. All items are marked as fallback with low confidence so a QS
+        knows to review and replace them with document-extracted values.
+
+        Returns a dict in the same shape as AI output plus a
+        ``_generation_method`` / ``_fallback_reason`` marker.
+        """
+        data: dict = {
+            "sections": [],
+            "_generation_method": "fallback_template",
+            "_fallback_reason": reason,
+        }
+
+        for section_data in get_default_boq_items():
+            section_items = []
+            for item_data in section_data.get("items", []):
+                item_no = item_data.get("item_no", "")
+                element_prefix = item_no.split(".")[0] if item_no else ""
+                unit = item_data.get("unit", "item")
+
+                # Resolve rate: rate_library.csv first, then YAML default.
+                lib_rate = get_rate_from_library_with_fallback(
+                    element=element_prefix,
+                    unit=unit,
+                    location=self.default_location,
+                    description=item_data.get("description", ""),
+                )
+                if lib_rate is not None and lib_rate > 0:
+                    rate = float(lib_rate)
+                    rate_source = "rate_library_csv"
+                else:
+                    rate = float(item_data.get("rate", 0) or 0)
+                    rate_source = "measurement_context_yaml"
+
+                quantity = float(item_data.get("quantity", 0) or 0)
+                if quantity <= 0:
+                    quantity = 1.0  # Fallback items need a nonzero quantity.
+
+                section_items.append(
+                    {
+                        "item_no": item_no,
+                        "description": item_data.get("description", ""),
+                        "unit": unit,
+                        "quantity": quantity,
+                        "rate": rate,
+                        "confidence": 0.3,  # Low confidence — template, not extracted.
+                        "is_fallback": True,
+                        "rate_source": rate_source,
+                    }
+                )
+
+            data["sections"].append(
+                {
+                    "name": section_data.get("section", "Unknown"),
+                    "items": section_items,
+                }
+            )
+
+        logger.info(
+            "Built fallback BoQ with %d section(s) from measurement_context.yaml (reason: %s)",
+            len(data["sections"]),
+            reason,
+        )
         return data

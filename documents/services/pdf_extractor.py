@@ -56,6 +56,34 @@ class PDFExtractorService:
             return "\n".join(page.extract_text() or "" for page in pdf.pages)
 
     @staticmethod
+    def _extract_with_ocr(pdf_bytes):
+        """
+        OCR fallback for scanned/image-based PDFs.
+
+        Renders each page to a PNG via PyMuPDF and runs pytesseract OCR.
+        Returns the concatenated text from all pages.
+        """
+        import pytesseract
+        from PIL import Image
+
+        pdf = fitz.open(stream=pdf_bytes, filetype="pdf")
+        try:
+            texts = []
+            for page_num in range(len(pdf)):
+                page = pdf[page_num]
+                # Render page at 200 DPI for good OCR accuracy.
+                mat = fitz.Matrix(200 / 72, 200 / 72)
+                pix = page.get_pixmap(matrix=mat)
+                img = Image.open(BytesIO(pix.tobytes("png")))
+                page_text = pytesseract.image_to_string(img)
+                if page_text.strip():
+                    texts.append(page_text)
+        finally:
+            pdf.close()
+
+        return "\n".join(texts)
+
+    @staticmethod
     def extract_text(file_field):
         pdf_bytes = PDFExtractorService._coerce_pdf_bytes(file_field)
 
@@ -80,6 +108,18 @@ class PDFExtractorService:
                     exc,
                     exc_info=True,
                 )
+
+        # Text-based extraction returned nothing — try OCR for scanned PDFs.
+        try:
+            ocr_text = PDFExtractorService._extract_with_ocr(pdf_bytes)
+            cleaned = (ocr_text or "").strip()
+            if cleaned:
+                logger.info("OCR fallback extracted %d characters from scanned PDF.", len(cleaned))
+                return cleaned
+        except Exception as exc:
+            logger.warning("OCR fallback failed: %s", exc, exc_info=True)
+            if last_error is None:
+                last_error = exc
 
         raise ValueError(
             "Could not extract readable text from the PDF."
