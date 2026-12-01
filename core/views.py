@@ -383,7 +383,7 @@ def generate_boq(request, pk):
 
 @login_required(login_url="login")
 def retry_document(request, pk, document_id):
-    """Re-queue a failed or stuck document for processing."""
+    """Re-queue a failed, stuck, or errored document for processing."""
     project = get_object_or_404(
         Project.objects.filter(organization=request.user.organization),
         pk=pk,
@@ -398,11 +398,7 @@ def retry_document(request, pk, document_id):
     if request.method != "POST":
         return redirect("project_detail", pk=project.pk)
 
-    # Only failed or stuck-processing documents can be retried.
-    if document.status not in {
-        DocumentStatus.FAILED,
-        DocumentStatus.PROCESSING,
-    }:
+    if not document.can_retry:
         messages.error(
             request,
             f"'{document.original_filename}' is already {document.status|title}. "

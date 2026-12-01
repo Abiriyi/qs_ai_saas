@@ -123,7 +123,7 @@
                     {% endif %}
                   </div>
                   <span class="status-badge {{ document.badge_class }}">{{ document.status|title }}</span>
-                  {% if document.status == 'failed' or document.status == 'processing' %}
+                  {% if document.can_retry %}
                     <form method="post" action="{% url 'retry_document' project.id document.id %}" style="display: inline;" onsubmit="return confirm('Re-queue {{ document.original_filename }} for processing?');">
                       {% csrf_token %}
                       <button type="submit" class="btn btn-sm btn-ghost">Retry</button>
