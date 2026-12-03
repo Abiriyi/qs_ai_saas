@@ -153,11 +153,15 @@
               <span class="status-badge success">₦{{ boq_summary.total_amount }}</span>
             </div>
           </div>
-        {% else %}
+        {% endif %}
+
+        {% if has_extracted_documents %}
           <form method="post" action="{% url 'generate_boq' project.id %}" class="stacked-form">
             {% csrf_token %}
-            <button type="submit" class="btn btn-primary full-width">Generate BoQ from documents</button>
+            <button type="submit" class="btn btn-primary full-width">Generate BoQ from all extracted documents</button>
           </form>
+        {% elif not boq_summary %}
+          <span class="project-detail-empty">Upload documents and wait for processing to complete before generating a BoQ.</span>
         {% endif %}
       </section>
     </div>

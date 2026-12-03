@@ -9,7 +9,6 @@ from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 
 from boq.models import BoQ, BoQItem, BoQItemReviewStatus
-from boq.services.generation_service import BoQGenerationService
 from boq.services.workflow import BoQWorkflowError, BoQWorkflowService
 from boq.tasks import finish_ai_boq_task
 from core.forms import OrganizationSignupForm, ProjectIntakeForm, UserLoginForm
@@ -325,6 +324,9 @@ def project_detail(request, pk):
 
     documents = project.documents.select_related("project").order_by("-uploaded_at")
     boq_summary = project.boqs.order_by("-updated_at").first()
+    has_extracted_documents = project.documents.exclude(
+        extracted_text__isnull=True
+    ).exclude(extracted_text="").exists()
 
     return render(
         request,
@@ -336,6 +338,7 @@ def project_detail(request, pk):
             "status_class": status_class,
             "documents": documents,
             "boq_summary": boq_summary,
+            "has_extracted_documents": has_extracted_documents,
         },
     )
 
@@ -351,11 +354,13 @@ def generate_boq(request, pk):
     if request.method != "POST":
         return redirect("project_detail", pk=project.pk)
 
-    documents = project.documents.filter(status="processed")
+    documents = project.documents.exclude(
+        extracted_text__isnull=True
+    ).exclude(extracted_text="")
     if not documents.exists():
         messages.error(
             request,
-            "No processed documents found. Please wait for document processing to complete before generating a BoQ.",
+            "No extracted text found for this project. Upload documents and wait for processing to complete before generating a BoQ.",
         )
         return redirect("project_detail", pk=project.pk)
 

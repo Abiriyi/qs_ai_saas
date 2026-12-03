@@ -100,10 +100,9 @@ class UploadedDocument(BaseTenantModel):
 
         Retryable states: terminal failures (``failed``), any mid-pipeline
         state that may have been abandoned by a worker
-        (``processing`` / ``structuring`` / ``pricing``), and
-        ``processed`` documents whose BoQ generation failed
-        (``processing_error`` set). ``pending`` documents are already queued,
-        and ``review_pending`` documents processed successfully.
+        (``processing`` / ``structuring`` / ``pricing``), and processed
+        documents with an earlier processing error. ``pending`` documents are
+        already queued, and ``review_pending`` documents processed successfully.
         """
         if self.status in {
             DocumentStatus.FAILED,

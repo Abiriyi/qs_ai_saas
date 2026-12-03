@@ -9,7 +9,9 @@ from rest_framework.test import APIClient
 
 from core.tasks import TenantAwareTask
 from core.tenant import get_current_org, reset_current_org, set_current_org
+from documents.enums import DocumentStatus
 from documents.models import UploadedDocument
+from documents.services.pipeline import DocumentProcessingPipeline
 from documents.tasks import process_document_task
 from projects.models import Project
 from users.models import Organization, User
@@ -62,6 +64,68 @@ class DocumentUploadAPITest(TestCase):
             content_type="application/pdf",
         )
 
+    @patch("documents.services.pipeline.AuditService.document")
+    @patch("boq.services.generation_service.BoQGenerationService.finish_safely")
+    @patch("documents.services.pipeline.PDFExtractorService.extract_text")
+    def test_processing_extracts_document_without_generating_boq(
+        self,
+        extract_text,
+        generate_boq,
+        audit_document,
+    ):
+        extract_text.return_value = "Extracted drawing text"
+        token = set_current_org(self.organization)
+        try:
+            document = UploadedDocument.objects.create(
+                organization=self.organization,
+                project=self.project,
+                file=self.pdf_upload(),
+                original_filename="plan.pdf",
+                status=DocumentStatus.PROCESSING,
+            )
+
+            DocumentProcessingPipeline(document).process()
+
+            document.refresh_from_db()
+        finally:
+            reset_current_org(token)
+
+        self.assertEqual(document.status, DocumentStatus.PROCESSED)
+        self.assertEqual(document.extracted_text, "Extracted drawing text")
+        self.assertEqual(document.processing_error, "")
+        generate_boq.assert_not_called()
+        audit_document.assert_called_once()
+
+    @patch("documents.services.pipeline.AuditService.document")
+    @patch("documents.services.pipeline.PDFExtractorService.extract_text")
+    def test_processing_marks_document_failed_when_extraction_raises(
+        self,
+        extract_text,
+        audit_document,
+    ):
+        extract_text.side_effect = ValueError("Unreadable PDF")
+        token = set_current_org(self.organization)
+        try:
+            document = UploadedDocument.objects.create(
+                organization=self.organization,
+                project=self.project,
+                file=self.pdf_upload(),
+                original_filename="plan.pdf",
+                status=DocumentStatus.PROCESSING,
+            )
+
+            with self.assertRaises(ValueError):
+                DocumentProcessingPipeline(document).process()
+
+            document.refresh_from_db()
+        finally:
+            reset_current_org(token)
+
+        self.assertEqual(document.status, DocumentStatus.FAILED)
+        self.assertEqual(document.processing_error, "Unreadable PDF")
+        self.assertIsNone(document.extracted_text)
+        audit_document.assert_called_once()
+
     def test_upload_requires_authentication(self):
         client = APIClient()
 
@@ -89,7 +153,7 @@ class DocumentUploadAPITest(TestCase):
 
         self.assertEqual(response.status_code, 202)
         document = UploadedDocument._base_manager.get(
-            id=response.data["document_id"]
+            id=response.data["document_ids"][0]
         )
         self.assertTrue(default_storage.exists(document.file.name))
         delay_task.assert_called_once_with(

@@ -6,6 +6,7 @@ from decimal import Decimal
 from django.test import SimpleTestCase, TestCase
 from django.conf import settings
 from rest_framework.test import APIRequestFactory
+from pydantic import ValidationError
 
 from boq.api.views import (
     BoQDetailView,
@@ -17,6 +18,7 @@ from boq.api.views import (
 )
 from boq.models import BoQ, BoQItem, BoQItemReviewStatus, BoQSection
 from boq.services.generation_service import BoQGenerationService
+from boq.services.validators.pydantic_validator import PydanticValidator
 from boq.services.workflow import BoQWorkflowService
 from core.tenant import reset_current_org, set_current_org
 from projects.models import Project
@@ -126,6 +128,39 @@ class BoQGenerationServiceTest(SimpleTestCase):
             user=user,
         )
         submit_review_mock.assert_called_once_with(boq)
+
+
+class BoQItemSchemaTest(SimpleTestCase):
+    def test_fallback_metadata_is_accepted_but_unknown_fields_are_rejected(self):
+        data = {
+            "sections": [
+                {
+                    "name": "Preliminaries",
+                    "items": [
+                        {
+                            "item_no": "1.1",
+                            "description": "Site establishment",
+                            "unit": "item",
+                            "quantity": 1,
+                            "rate": 100,
+                            "confidence": 0.3,
+                            "is_fallback": True,
+                            "rate_source": "rate_library_csv",
+                        }
+                    ],
+                }
+            ]
+        }
+
+        schema = PydanticValidator.validate(data)
+
+        item = schema.sections[0].items[0]
+        self.assertTrue(item.is_fallback)
+        self.assertEqual(item.rate_source, "rate_library_csv")
+
+        data["sections"][0]["items"][0]["unexpected"] = True
+        with self.assertRaises(ValidationError):
+            PydanticValidator.validate(data)
 
 
 class BoQWorkflowServiceReviewTest(SimpleTestCase):
@@ -610,4 +645,3 @@ class BoQTotalAmountRecalculationTest(TestCase):
 
         self.boq.refresh_from_db()
         self.assertEqual(self.boq.total_amount, Decimal("50"))
-

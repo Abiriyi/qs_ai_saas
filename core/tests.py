@@ -2,10 +2,14 @@ from django.core.exceptions import ValidationError
 from django.test import TestCase
 
 from decimal import Decimal
+from types import SimpleNamespace
+from unittest.mock import patch
 
 from core.models import BaseTenantModel
 from core.tenant import get_current_org, reset_current_org, set_current_org
 from boq.models import BoQ, BoQItem, BoQSection
+from documents.enums import DocumentStatus
+from documents.models import UploadedDocument
 from projects.models import Project
 from users.models import Organization, User
 
@@ -224,6 +228,62 @@ class FrontendPageTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Project intake")
+
+    @patch("core.views.finish_ai_boq_task.delay")
+    def test_generate_boq_uses_extracted_text_from_all_documents(
+        self,
+        queue_task,
+    ):
+        organization = Organization.objects.create(
+            name="BoQ documents org",
+            type="firm",
+        )
+        user = User.objects.create_user(
+            email="boq-documents@example.com",
+            organization=organization,
+            password="test-password",
+        )
+        token = set_current_org(organization)
+        try:
+            project = Project.objects.create(
+                organization=organization,
+                created_by=user,
+                name="BoQ documents project",
+            )
+            BoQ.objects.create(
+                organization=organization,
+                project=project,
+                name="Existing BoQ",
+                status="review_pending",
+            )
+            for filename, text, status in (
+                ("plan.pdf", "Floor plan details", DocumentStatus.PROCESSED),
+                ("elevation.pdf", "Elevation details", DocumentStatus.REVIEW_PENDING),
+            ):
+                UploadedDocument.objects.create(
+                    organization=organization,
+                    project=project,
+                    file=f"uploads/{filename}",
+                    original_filename=filename,
+                    extracted_text=text,
+                    status=status,
+                )
+        finally:
+            reset_current_org(token)
+
+        queue_task.return_value = SimpleNamespace(id="task-123")
+        self.client.force_login(user)
+        detail_response = self.client.get(f"/projects/{project.id}/")
+        self.assertContains(
+            detail_response,
+            "Generate BoQ from all extracted documents",
+        )
+
+        response = self.client.post(f"/projects/{project.id}/generate-boq/")
+
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("Floor plan details", queue_task.call_args.kwargs["text"])
+        self.assertIn("Elevation details", queue_task.call_args.kwargs["text"])
 
     def test_project_detail_requires_login(self):
         organization = Organization.objects.create(name="Detail QS", type="firm")
@@ -671,4 +731,3 @@ class PasswordResetTests(TestCase):
         self.assertEqual(response.status_code, 200)
         # Same generic success page, no email sent.
         self.assertEqual(len(mail.outbox), 0)
-
