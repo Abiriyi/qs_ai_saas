@@ -63,6 +63,8 @@
                       <th>Qty</th>
                       <th>Rate</th>
                       <th>Amount</th>
+                      <th>Confidence</th>
+                      <th>Source</th>
                       <th>Status</th>
                       <th>Review</th>
                     </tr>
@@ -72,12 +74,27 @@
                       <tr>
                         <td>
                           <strong>{{ item.item_no }}</strong>
+                          {% if item.is_fallback %}
+                            <span class="badge badge-fallback" title="Fallback value — needs QS review">fallback</span>
+                          {% endif %}
                         </td>
                         <td>{{ item.description }}</td>
                         <td>{{ item.unit }}</td>
                         <td>{{ item.quantity }}</td>
                         <td>₦{{ item.rate }}</td>
                         <td>₦{{ item.amount }}</td>
+                        <td>
+                          <span class="confidence-{{ item.confidence_score|floatformat:0 }}">
+                            {{ item.confidence_score|floatformat:0 }}%
+                          </span>
+                        </td>
+                        <td>
+                          {% if item.rate_source %}
+                            <span class="badge badge-rate-{{ item.rate_source }}">{{ item.rate_source }}</span>
+                          {% else %}
+                            <span class="badge badge-rate-ai">AI extracted</span>
+                          {% endif %}
+                        </td>
                         <td>
                           <span class="status-pill status-{{ item.review_status|default:'draft' }}">
                             {{ item.get_review_status_display|default:"Draft" }}

@@ -1039,6 +1039,72 @@ th {
   color: #fcd34d;
 }
 
+/* Fallback / rate-source badges on BoQ item rows */
+.badge-fallback,
+.badge-rate-rate_library_csv,
+.badge-rate-measurement_context_yaml,
+.badge-rate-ai {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.38rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  margin-left: 0.4rem;
+}
+
+.badge-fallback {
+  background: rgba(248, 113, 113, 0.12);
+  color: #fecaca;
+  border-color: rgba(248, 113, 113, 0.35);
+}
+
+.badge-rate-rate_library_csv {
+  background: rgba(96, 165, 250, 0.12);
+  color: #bfdbfe;
+  border-color: rgba(96, 165, 250, 0.35);
+}
+
+.badge-rate-measurement_context_yaml {
+  background: rgba(251, 191, 36, 0.12);
+  color: #fcd34d;
+  border-color: rgba(251, 191, 36, 0.35);
+}
+
+.badge-rate-ai {
+  background: rgba(52, 211, 153, 0.12);
+  color: #a7f3d0;
+  border-color: rgba(52, 211, 153, 0.35);
+}
+
+/* Per-item confidence color scale */
+.confidence-0,
+.confidence-1,
+.confidence-2,
+.confidence-3,
+.confidence-4,
+.confidence-5 {
+  color: #fca5a5;
+}
+
+.confidence-6,
+.confidence-7 {
+  color: #fcd34d;
+}
+
+.confidence-8,
+.confidence-9 {
+  color: #a7f3d0;
+}
+
+.confidence-10 {
+  color: #7ff0c1;
+}
+
 .item-title-block {
   display: flex;
   flex-direction: column;

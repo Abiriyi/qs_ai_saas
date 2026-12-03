@@ -32,6 +32,9 @@ def _apply_defaults(data, default_lookup):
     """
     Replace any AI-generated items with quantity <= 0 or rate <= 0
     with values from the default measurement context.
+
+    Items that receive any defaulted value are flagged ``is_fallback``
+    so a QS knows to review and replace them with document-extracted values.
     """
     if not default_lookup:
         return data
@@ -44,14 +47,17 @@ def _apply_defaults(data, default_lookup):
             if default_item is None:
                 continue
 
+            item_received_default = False
+
             # Fix quantity if zero or missing
             try:
                 qty = float(item.get("quantity", 0) or 0)
             except (TypeError, ValueError):
                 qty = 0
             if qty <= 0:
-                item["quantity"] = default_item.get("quantity", 0)
-                item["unit"] = default_item.get("unit", item.get("unit", ""))
+                default_qty = float(default_item.get("quantity", 0) or 0)
+                item["quantity"] = default_qty if default_qty > 0 else 1.0
+                item_received_default = True
                 logger.info(
                     f"Fallback: item {item_no} quantity set to default {item['quantity']}"
                 )
@@ -62,6 +68,7 @@ def _apply_defaults(data, default_lookup):
             except (TypeError, ValueError):
                 rate = 0
             if rate <= 0:
+                item_received_default = True
                 # Try rate library with element from item number prefix
                 element_prefix = item_no.split(".")[0] if item_no else ""
                 location = get_default_location()
@@ -73,11 +80,13 @@ def _apply_defaults(data, default_lookup):
                 )
                 if lib_rate is not None and lib_rate > 0:
                     item["rate"] = lib_rate
+                    item["rate_source"] = "rate_library_csv"
                     logger.info(
                         f"Fallback: item {item_no} rate set from library to ₦{item['rate']:,.2f}"
                     )
                 else:
                     item["rate"] = default_item.get("rate", 0)
+                    item["rate_source"] = "measurement_context_yaml"
                     logger.info(
                         f"Fallback: item {item_no} rate set to YAML default ₦{item['rate']:,.2f}"
                     )
@@ -88,6 +97,7 @@ def _apply_defaults(data, default_lookup):
                              "dining", "passage", "foyer", "store", "entrance"]
             if not desc or any(rk in desc.lower() for rk in room_keywords):
                 item["description"] = default_item.get("description", item.get("description", ""))
+                item_received_default = True
                 logger.info(
                     f"Fallback: item {item_no} description set to default"
                 )
@@ -101,6 +111,11 @@ def _apply_defaults(data, default_lookup):
                 item["confidence"] = default_item.get(
                     "confidence", get_default_confidence()
                 )
+                item_received_default = True
+
+            # Flag any item that received a defaulted value as fallback.
+            if item_received_default:
+                item["is_fallback"] = True
 
     return data
 

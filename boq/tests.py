@@ -163,6 +163,138 @@ class BoQItemSchemaTest(SimpleTestCase):
             PydanticValidator.validate(data)
 
 
+class ApplyDefaultsTest(SimpleTestCase):
+    """Tests for _apply_defaults in the AI generator."""
+
+    def test_apply_defaults_marks_defaulted_items_as_fallback(self):
+        from boq.services.ai_generator import _apply_defaults
+
+        default_lookup = {
+            "C.1": {
+                "item_no": "C.1",
+                "description": "Concrete blinding 50mm thick",
+                "unit": "m²",
+                "quantity": 0,
+                "rate": 35000.0,
+                "confidence": 0.5,
+            }
+        }
+
+        data = {
+            "sections": [
+                {
+                    "name": "C. Concrete Works",
+                    "items": [
+                        {
+                            "item_no": "C.1",
+                            "description": "",
+                            "unit": "m²",
+                            "quantity": 0,
+                            "rate": 0,
+                            "confidence": 0,
+                        }
+                    ],
+                }
+            ]
+        }
+
+        with patch(
+            "boq.services.ai_generator.get_rate_from_library_with_fallback",
+            return_value=None,
+        ):
+            result = _apply_defaults(data, default_lookup)
+
+        item = result["sections"][0]["items"][0]
+        self.assertTrue(item["is_fallback"])
+        self.assertEqual(item["rate_source"], "measurement_context_yaml")
+        self.assertEqual(item["quantity"], 1.0)  # default qty was 0, so 1.0 fallback
+        self.assertEqual(item["rate"], 35000.0)
+        self.assertEqual(item["description"], "Concrete blinding 50mm thick")
+
+    def test_apply_defaults_rate_from_library_sets_rate_source(self):
+        from boq.services.ai_generator import _apply_defaults
+
+        default_lookup = {
+            "C.1": {
+                "item_no": "C.1",
+                "description": "Concrete blinding",
+                "unit": "m²",
+                "quantity": 50,
+                "rate": 0,
+                "confidence": 0.5,
+            }
+        }
+
+        data = {
+            "sections": [
+                {
+                    "name": "C. Concrete Works",
+                    "items": [
+                        {
+                            "item_no": "C.1",
+                            "description": "Concrete blinding",
+                            "unit": "m²",
+                            "quantity": 50,
+                            "rate": 0,
+                            "confidence": 0.8,
+                        }
+                    ],
+                }
+            ]
+        }
+
+        with patch(
+            "boq.services.ai_generator.get_rate_from_library_with_fallback",
+            return_value=40000.0,
+        ):
+            result = _apply_defaults(data, default_lookup)
+
+        item = result["sections"][0]["items"][0]
+        self.assertTrue(item["is_fallback"])
+        self.assertEqual(item["rate_source"], "rate_library_csv")
+        self.assertEqual(item["rate"], 40000.0)
+        self.assertFalse(item["quantity"] == 1.0)  # quantity was already valid
+
+    def test_ai_extracted_item_not_marked_fallback(self):
+        from boq.services.ai_generator import _apply_defaults
+
+        default_lookup = {
+            "C.1": {
+                "item_no": "C.1",
+                "description": "Concrete blinding",
+                "unit": "m²",
+                "quantity": 0,
+                "rate": 35000.0,
+                "confidence": 0.5,
+            }
+        }
+
+        data = {
+            "sections": [
+                {
+                    "name": "C. Concrete Works",
+                    "items": [
+                        {
+                            "item_no": "C.1",
+                            "description": "Concrete blinding 50mm thick under slab",
+                            "unit": "m²",
+                            "quantity": 120,
+                            "rate": 35000,
+                            "confidence": 0.85,
+                        }
+                    ],
+                }
+            ]
+        }
+
+        result = _apply_defaults(data, default_lookup)
+
+        item = result["sections"][0]["items"][0]
+        self.assertFalse(item.get("is_fallback", False))
+        self.assertIsNone(item.get("rate_source"))
+        self.assertEqual(item["quantity"], 120)
+
+
 class BoQWorkflowServiceReviewTest(SimpleTestCase):
     def test_approve_sets_review_and_approval_metadata(self):
         user = Mock()
@@ -414,6 +546,74 @@ class BoQItemReviewWorkflowTest(TestCase):
         self.assertEqual(self.item.review_status, BoQItemReviewStatus.NEEDS_REVISION)
         self.assertEqual(self.item.last_edited_by, self.user)
         self.assertIn("Revised excavation", self.item.description)
+
+
+class BoQItemFallbackFieldsTest(TestCase):
+    """Tests that BoQItem persists is_fallback and rate_source."""
+
+    def setUp(self):
+        self.organization = Organization.objects.create(name="Fallback Org", type="firm")
+        self.user = User.objects.create_user(
+            email="fallback@example.com",
+            organization=self.organization,
+            password="strong-pass-123",
+        )
+        self.token = set_current_org(self.organization)
+        self.project = Project.objects.create(
+            organization=self.organization,
+            created_by=self.user,
+            name="Fallback project",
+        )
+        self.boq = BoQ.objects.create(
+            organization=self.organization,
+            project=self.project,
+            name="Fallback BoQ",
+            status="draft",
+            total_amount=0,
+        )
+        self.section = BoQSection.objects.create(
+            organization=self.organization,
+            boq=self.boq,
+            name="Concrete Works",
+            order=1,
+        )
+
+    def tearDown(self):
+        reset_current_org(self.token)
+
+    def test_item_persists_is_fallback_and_rate_source(self):
+        item = BoQItem.objects.create(
+            organization=self.organization,
+            section=self.section,
+            item_no="C.1",
+            description="Concrete blinding",
+            unit="m²",
+            quantity=Decimal("1.0"),
+            rate=Decimal("35000.0"),
+            amount=Decimal("35000.0"),
+            confidence_score=0.3,
+            is_fallback=True,
+            rate_source="measurement_context_yaml",
+        )
+        item.refresh_from_db()
+        self.assertTrue(item.is_fallback)
+        self.assertEqual(item.rate_source, "measurement_context_yaml")
+
+    def test_item_defaults_is_fallback_false_and_rate_source_none(self):
+        item = BoQItem.objects.create(
+            organization=self.organization,
+            section=self.section,
+            item_no="C.1",
+            description="Concrete blinding",
+            unit="m²",
+            quantity=Decimal("120"),
+            rate=Decimal("35000.0"),
+            amount=Decimal("4200000.0"),
+            confidence_score=0.85,
+        )
+        item.refresh_from_db()
+        self.assertFalse(item.is_fallback)
+        self.assertIsNone(item.rate_source)
 
 
 class BoQSectionItemAPITest(SimpleTestCase):
