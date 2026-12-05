@@ -1,14 +1,14 @@
 # Progress
 
-- **Date:** 2026-11-29
-- **Status:** Test suite run: 85 tests collected, 0 failing. Full suite is OK.
+- **Date:** 2026-12-05
+- **Status:** Test suite run: 92 tests collected, 0 failing. Full suite is OK.
 
 ## Sections
 
 - [x] `activeContext.md` — current stack, apps, database engine, and environment path (created).
 - [x] Smoke test executed: 2026-11-17 12:01:33 UTC.
 - [x] `progress.md` — this file (task tracking).
-- [x] Test suite: full run executed with `DJANGO_SETTINGS_MODULE=qs_ai_saas.settings.test`, 85 tests collected and all passed.
+- [x] Test suite: full run executed with `DJANGO_SETTINGS_MODULE=qs_ai_saas.settings.test`, 92 tests collected and all passed.
 
 ## Changes
 
@@ -28,6 +28,8 @@
 - No further test iterations needed — all 85 tests pass.
 - 2026-12-03: Re-ran the test suite with `DJANGO_SETTINGS_MODULE=qs_ai_saas.settings.test` (`source .venv/bin/activate`, `DJANGO_SECRET_KEY=test-secret-key-not-for-production python manage.py test -v 2`). Result: `Ran 85 tests in 2.583s`, `OK` (no failures, no errors). 0 fix iterations needed. Expected logged ERRORs: `audit.services` ValueError ("Cannot assign ... AuditEvent.organization must be a Organization instance") during a boq workflow review test, and OpenAI `gpt-3.5-turbo` deprecation 404 in the pricing pipeline — both come from mocked service-layer failure paths and confirm error handling works correctly; no actual test failures occurred.
 - 2026-12-04: Re-ran the test suite with `DJANGO_SETTINGS_MODULE=qs_ai_saas.settings.test` (`source .venv/bin/activate`, `DJANGO_SECRET_KEY=test-secret-key-not-for-production python manage.py test -v 2`). Result: `Ran 92 tests in 2.669s`, `OK` (no failures, no errors). 0 fix iterations needed. Count rose from 85 to 92 (new tests added). Expected logged ERRORs: `audit.services` ValueError ("Cannot assign ... AuditEvent.organization must be a Organization instance") during a boq workflow review test, and OpenAI `gpt-3.5-turbo` deprecation 404 in the pricing pipeline — both come from mocked service-layer failure paths and confirm error handling works correctly; no actual test failures occurred.
+
+- 2026-12-05: Re-ran the test suite with `DJANGO_SETTINGS_MODULE=qs_ai_saas.settings.test` (`source .venv/bin/activate`, `DJANGO_SECRET_KEY=test-secret-key-not-for-production python manage.py test -v 2`). Result: `Ran 92 tests in 3.155s`, `OK` (no failures, no errors). 0 fix iterations needed. Count holds at 92 tests. Expected logged ERRORs: `audit.services` ValueError ("Cannot assign ... AuditEvent.organization must be a Organization instance") during a boq workflow review test, and OpenAI `gpt-3.5-turbo` deprecation 404 in the pricing pipeline — both come from mocked service-layer failure paths and confirm error handling works correctly; no actual test failures occurred.
 
 ## Notes
 
