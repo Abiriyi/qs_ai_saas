@@ -19,852 +19,1125 @@ default_locations:
 - Port-Harcourt
 default_location: Kaduna
 boq_items:
-- section: A. Preliminaries
-  items:
-  - item_no: A.1
-    description: Mobilization and demobilization of plant and equipment
-    unit: Item
-    quantity: 0
-    rate: 500000.0
-  - item_no: A.2
-    description: Site setup, scaffolding and safety equipment
-    unit: Item
-    quantity: 0
-    rate: 300000.0
-  - item_no: A.3
-    description: Insurance and performance bond
-    unit: Item
-    quantity: 0
-    rate: 400000.0
-- section: B. Excavation & Earthworks
-  items:
-  - item_no: B.1
-    description: Excavation for foundation trenches (footings), average depth 1.0m,
-      width 0.69m
-    unit: m³
-    quantity: 0
-    rate: 2000.0
-  - item_no: B.2
-    description: Excavation for column bases, depth 1.0m
-    unit: m³
-    quantity: 0
-    rate: 2000.0
-  - item_no: B.3
-    description: Backfilling and compaction around foundations
-    unit: m³
-    quantity: 0
-    rate: 2500.0
-  - item_no: B.4
-    description: Disposal of excavated material off site
-    unit: m³
-    quantity: 0
-    rate: 2000.0
-  - item_no: 1.3.2.4.3
-    description: Infestation removal.
-    unit: Item
-    quantity: 0
-    rate: 25000
-  - item_no: 1.3.2.5.1
-    description: "Detailed description of type of material to be \nrecycled and any\
-      \ limitations imposed by employer \nor local authority"
-    unit: Item
-    quantity: 0
-    rate: 50000
-  - item_no: '4.00'
-    description: ALTERATIONS, REPAIRS AND CONSERVATION
-    unit: Item
-    quantity: 0
-    rate: 100000
-  - item_no: 1.4.0.1.5.1
-    description: "Drawings of existing structures to show full extent \nof demolition."
-    unit: Item
-    quantity: 0
-    rate: 150000
-  - item_no: 1.4.0.2.5.1
-    description: "Description of operations where not left to \ndiscretion of the\
-      \ contractor; Details of all \nmaterials to be set aside for subsequent re-use\
-      \ \nincluding means of storage; Any restrictions on \nmethod, sequence and or\
-      \ timing of the works; \nAny restriction on methods of storage of \nmaterials\
-      \ to be re-used or to remain property of \nthe employer; Compliance with all\
-      \ regulations \nrelating to the handling, transport and disposal of \nhazardous\
-      \ waste materials."
-    unit: Item
-    quantity: 0
-    rate: 75000
-  - item_no: 1.4.0.3.5
-    description: "The following references are to the minimum level of \ninformation\
-      \ that should be shown on drawings as \npart of the Bills"
-    unit: Item
-    quantity: 0
-    rate: 80000
-  - item_no: 1.4.0.3.5.1
-    description: "Scope and location of work relative to existing \nstructures."
-    unit: Item
-    quantity: 0
-    rate: 50000
-  - item_no: 1.4.1
-    description: Alteration work to existing buildings
-    unit: Item
-    quantity: 0
-    rate: 300000
-  - item_no: 1.4.1.1
-    description: Works of alteration
-    unit: Item
-    quantity: 0
-    rate: 250000
-  - item_no: 1.4.1.1.1
-    description: "Dimensioned description sufficient to identify extent \nand location\
-      \ of work."
-    unit: Item
-    quantity: 0
-    rate: 60000
-  - item_no: 1.4.1.2.1
-    description: Fittings and fixtures
-    unit: Item
-    quantity: 0
-    rate: 300000
-  - item_no: 1.4.1.2.1.1
-    description: general debris ...
-    unit: Item
-    quantity: 0
-    rate: 200000
-  - item_no: 1.4.1.2.1.2
-    description: give detail
-    unit: Item
-    quantity: 0
-    rate: 150000
-  - item_no: 1.4.1.2.2
-    description: Plumbing items or installations.
-    unit: Item
-    quantity: 0
-    rate: 180000
-  - item_no: 1.4.1.2.2.1
-    description: All items and installations .
-    unit: Item
-    quantity: 0
-    rate: 220000
-  - item_no: 1.4.1.2.3
-    description: Electrical items or installations.
-    unit: Item
-    quantity: 0
-    rate: 200000
-  - item_no: 1.4.1.2.3.1
-    description: system . complete
-    unit: Item
-    quantity: 0
-    rate: 250000
-  - item_no: 1.4.1.2.1.4.1
-    description: give detail
-    unit: Item
-    quantity: 0
-    rate: 180000
-  - item_no: 1.4.1.2.5
-    description: Coverings.
-    unit: Item
-    quantity: 0
-    rate: 150000
-  - item_no: 1.4.1.2.5.1
-    description: give detail
-    unit: Item
-    quantity: 0
-    rate: 120000
-- section: C. Concrete Works
-  items:
-  - item_no: C.1
-    description: Concrete blinding 50mm thick under floor slab, mix ratio 1:3:6 cement:sand:stones
-    unit: m²
-    quantity: 0
-    rate: 35000.0
-  - item_no: C.2
-    description: Concrete strip footing 450x300mm, mix ratio 1:2:4 cement:sand:stones
-    unit: m³
-    quantity: 0
-    rate: 30000.0
-  - item_no: C.3
-    description: Concrete column bases, mix ratio 1:2:4
-    unit: m³
-    quantity: 0
-    rate: 30000.0
-  - item_no: C.4
-    description: Reinforced concrete ground floor slab 150mm thick, mix ratio 1:2:4
-    unit: m²
-    quantity: 0
-    rate: 35000.0
-  - item_no: C.5
-    description: Formwork for column bases and strip footings
-    unit: m²
-    quantity: 0
-    rate: 20000.0
-  - item_no: 1.2.3.6
-    description: Other, type stated.
-    unit: Item
-    quantity: 0
-    rate: 250000
-  - item_no: 1.2.4
-    description: Prefabricated buildings
-    unit: Item
-    quantity: 0
-    rate: 500000
-  - item_no: 1.2.4.1
-    description: Description of building
-    unit: Item
-    quantity: 0
-    rate: 300000
-  - item_no: '3.00'
-    description: DEMOLITIONS
-    unit: Item
-    quantity: 0
-    rate: 200000
-  - item_no: 1.3.0.1.5.1
-    description: "Locaion drawings, Drawings of existing structures \nto show full\
-      \ extent of demolition."
-    unit: Item
-    quantity: 0
-    rate: 200000
-  - item_no: 1.3.0.2.5.1
-    description: "Brief description and size of the structure to be \ndemolished,\
-      \ Extent of parts of structure to be \ntemporary retained"
-    unit: Item
-    quantity: 0
-    rate: 250000
-  - item_no: 1.3.0.3.5.1
-    description: "Lowest level of demolition, Extent of any \ntemporary works not\
-      \ at the discretion of the \ncontractor and position and extent of any \ntemporaryscreens,\
-      \ roof and the like."
-    unit: Item
-    quantity: 0
-    rate: 150000
-  - item_no: 1.3.1
-    description: Demolitions
-    unit: Item
-    quantity: 0
-    rate: 400000
-  - item_no: 1.3.1.1
-    description: "All structures, Individual structures or Part of \nstructures"
-    unit: Item
-    quantity: 0
-    rate: 350000
-  - item_no: 1.3.1.1.1
-    description: Description of building(s) or part of building(s)
-    unit: Item
-    quantity: 0
-    rate: 60000
-  - item_no: 1.3.1.1.2
-    description: "Lowest level to whch structure(s) are to be \ndemolished"
-    unit: Item
-    quantity: 0
-    rate: 80000
-  - item_no: 1.3.2
-    description: Shoring, facade retention and temporary works
-    unit: Item
-    quantity: 0
-    rate: 100000
-  - item_no: 1.3.2.2
-    description: Temporary support of structures, roads and the like
-    unit: Item
-    quantity: 0
-    rate: 50000
-  - item_no: 1.3.2.2.1
-    description: Parts of existing building to be retained.
-    unit: Item
-    quantity: 0
-    rate: 25000
-  - item_no: 1.3.2.2.2
-    description: Adjoining buildings not forming part of the works.
-    unit: Item
-    quantity: 0
-    rate: 30000
-  - item_no: 1.3.2.2.3
-    description: Roads and other surfaces to be retained.
-    unit: Item
-    quantity: 0
-    rate: 20000
-  - item_no: 1.3.2.2.4
-    description: Any other existing feature to be retained.
-    unit: Item
-    quantity: 0
-    rate: 25000
-  - item_no: 1.3.2.3
-    description: Temporary works
-    unit: Item
-    quantity: 0
-    rate: 40000
-  - item_no: 1.3.2.4
-    description: Decontamination
-    unit: Item
-    quantity: 0
-    rate: 30000
-  - item_no: 1.3.2.4.1
-    description: Removal of hazardous materials.
-    unit: Item
-    quantity: 0
-    rate: 35000
-  - item_no: 1.15.1.1.8
-    description: "Lengths over 1.00 but not exceeding 9.00m; Weight \nover 100kg/m\
-      \ in increments of"
-    unit: Item
-    quantity: 0
-    rate: 15000
-  - item_no: 1.15.1.1.9
-    description: Lengths exceeding 9.00m; Weight <= 25kg/m
-    unit: Item
-    quantity: 0
-    rate: 15000
-  - item_no: 1.15.1.1.10
-    description: Lengths exceeding 9.00m; Weight 25-50kg/m
-    unit: Item
-    quantity: 0
-    rate: 15000
-  - item_no: 1.15.1.1.11
-    description: Lengths exceeding 9.00m; Weight 50-100kg/m
-    unit: Item
-    quantity: 0
-    rate: 15000
-  - item_no: 1.15.1.1.12
-    description: "Lengths exceeding 9.00m; Weight over 100kg/m in \nincrements of\
-      \ 50kg."
-    unit: Item
-    quantity: 0
-    rate: 15000
-  - item_no: 1.15.1.2
-    description: Framed members, permanent erection on site
-    unit: Item
-    quantity: 0
-    rate: 50000
-  - item_no: 1.15.1.2.1
-    description: Lengths not exceeding 1.00m; Weight <= 25kg/m
-    unit: Item
-    quantity: 0
-    rate: 25000
-  - item_no: 1.15.1.3
-    description: Isolated structural members, fabrication
-    unit: Item
-    quantity: 0
-    rate: 30000
-  - item_no: 1.15.1.3.1
-    description: "Plain member: use stated; Dimensioned \ndescription and weight per\
-      \ Lin. m"
-    unit: Item
-    quantity: 0
-    rate: 35000
-  - item_no: 1.15.1.4
-    description: "Isolated structural members, permanent erection on \nsite"
-    unit: Item
-    quantity: 0
-    rate: 40000
-  - item_no: 1.15.1.4.1
-    description: Built-up member, use stated.
-    unit: Item
-    quantity: 0
-    rate: 45000
-  - item_no: 1.15.1.5
-    description: Allowance for fittings
-    unit: Item
-    quantity: 0
-    rate: 50000
-  - item_no: 1.15.1.5.1
-    description: Calculated weight
-    unit: Item
-    quantity: 0
-    rate: 55000
-  - item_no: 1.15.1.5.2
-    description: Precentage allowance; percentage sated
-    unit: Item
-    quantity: 0
-    rate: 60000
-  - item_no: 1.15.1.6
-    description: Cold rolled purlins, cladding rails and the like
-    unit: Item
-    quantity: 0
-    rate: 70000
-  - item_no: 1.15.1.6.1
-    description: Type and method of fixing stated.
-    unit: Item
-    quantity: 0
-    rate: 75000
-  - item_no: 1.15.1.6.2
-    description: Size or proprietary reference stated
-    unit: Item
-    quantity: 0
-    rate: 80000
-  - item_no: 1.15.1.7
-    description: Extra over for
-    unit: Item
-    quantity: 0
-    rate: 90000
-  - item_no: 1.15.1.7.1
-    description: Forming cranks
-    unit: Item
-    quantity: 0
-    rate: 100000
-  - item_no: 1.15.1.8
-    description: Profiled metal decking, type and/or profile stated
-    unit: Item
-    quantity: 0
-    rate: 120000
-- section: D. Masonry Works
-  items:
-  - item_no: D.1
-    description: Blockwork walls 150mm thick, cement:sand mortar 1:4
-    unit: m²
-    quantity: 0
-    rate: 7000.0
-  - item_no: D.2
-    description: Blockwork walls 225mm thick, cement:sand mortar 1:4
-    unit: m²
-    quantity: 0
-    rate: 8000.0
-  - item_no: D.3
-    description: Plastering internal walls, 12mm thick, two coats
-    unit: m²
-    quantity: 0
-    rate: 12000.0
-  - item_no: D.4
-    description: Rendering external walls, 15mm thick, two coats
-    unit: m²
-    quantity: 0
-    rate: 12000.0
-  - item_no: 1.14.1.1.7.3
-    description: Projecting depth of set forward stated
-    unit: Item
-    quantity: 0
-    rate: 30000
-  - item_no: 1.14.1.1.7.4
-    description: Basket pattern bands . wide
-    unit: Item
-    quantity: 0
-    rate: 25000
-  - item_no: 1.14.1.2
-    description: Blockwork (Select spec)
-    unit: Item
-    quantity: 0
-    rate: 80000
-  - item_no: 1.14.1.2.1.1
-    description: 100 mm thick blockwork
-    unit: Item
-    quantity: 0
-    rate: 60000
-  - item_no: 1.14.1.2.1.2
-    description: 150 mm thick blockwork
-    unit: Item
-    quantity: 0
-    rate: 80000
-  - item_no: 1.14.1.2.1.3
-    description: '...mm thick blockwork'
-    unit: Item
-    quantity: 0
-    rate: 100000
-  - item_no: 1.14.1.2.1.4
-    description: '...mm thick block skins of hollow walls'
-    unit: Item
-    quantity: 0
-    rate: 120000
-  - item_no: 1.14.1.2.8.1
-    description: "Flues [Dimensioned description, method of \nforming]"
-    unit: Item
-    quantity: 0
-    rate: 15000
-  - item_no: 1.14.1.2.9
-    description: Flue linings
-    unit: Item
-    quantity: 0
-    rate: 20000
-  - item_no: 1.14.1.2.9.1
-    description: Flue linings [. x .]
-    unit: Item
-    quantity: 0
-    rate: 25000
-  - item_no: 1.14.1.2.9.2
-    description: Flue linings . diameter
-    unit: Item
-    quantity: 0
-    rate: 30000
-  - item_no: 1.14.1.2.10
-    description: Filling around flues
-    unit: Item
-    quantity: 0
-    rate: 10000
-  - item_no: 1.14.1.2.10.1
-    description: "Filling around flues [Dimensioned description, \nmethod of forming]"
-    unit: Item
-    quantity: 0
-    rate: 15000
-  - item_no: 1.14.1.2.11
-    description: "Extra over walls for perimeters and abutments, \ndetails stated"
-    unit: Item
-    quantity: 0
-    rate: 40000
-  - item_no: 1.14.1.2.11.1
-    description: Forming eaves .
-    unit: Item
-    quantity: 0
-    rate: 45000
-  - item_no: 1.14.1.2.12
-    description: "Extra over walls for opening perimeters, details \nstated"
-    unit: Item
-    quantity: 0
-    rate: 50000
-  - item_no: 1.14.1.2.13
-    description: Special purpose blocks or stones
-    unit: Item
-    quantity: 0
-    rate: 35000
-  - item_no: 1.14.1.2.14
-    description: Forming cavities
-    unit: Item
-    quantity: 0
-    rate: 20000
-  - item_no: 1.14.1.2.1.14.1
-    description: Width and method of forming
-    unit: Item
-    quantity: 0
-    rate: 25000
-  - item_no: 1.14.1.2.15
-    description: Cavity insulation
-    unit: Item
-    quantity: 0
-    rate: 15000
-- section: E. Roofing Works
-  items:
-  - item_no: E.1
-    description: Roof structure - timber trusses and rafters, treated softwood
-    unit: m
-    quantity: 0
-    rate: 25000.0
-  - item_no: E.2
-    description: Roofing sheets, corrugated galvanized steel, 0.55mm gauge
-    unit: m²
-    quantity: 0
-    rate: 20000.0
-  - item_no: E.3
-    description: Gutters and downpipes, PVC 100mm
-    unit: L.S
-    quantity: 0
-    rate: 5000.0
-- section: F. Flooring Works
-  items:
-  - item_no: F.1
-    description: Floor screed 50mm thick, cement:sand 1:4
-    unit: m²
-    quantity: 0
-    rate: 11000.0
-  - item_no: F.2
-    description: Floor tiles 400x400mm, ceramic, cement:sand bedding
-    unit: m²
-    quantity: 0
-    rate: 15000.0
-  - item_no: F.3
-    description: Skirting, 100x25mm hardwood, painted
-    unit: L.S
-    quantity: 0
-    rate: 2500.0
-- section: G. Joinery Works
-  items:
-  - item_no: G.1
-    description: Panelled hardwood door, 900x2100mm, complete with frame
-    unit: 'No'
-    quantity: 0
-    rate: 45000.0
-  - item_no: G.2
-    description: Windows, aluminium framed, 1200x1200mm, glazed
-    unit: 'No'
-    quantity: 0
-    rate: 40000.0
-  - item_no: G.3
-    description: Kitchen cabinets, hardwood, complete with worktop
-    unit: L.S
-    quantity: 0
-    rate: 80000.0
-  - item_no: 1.24.1.11
-    description: Door stops
-    unit: Item
-    quantity: 0
-    rate: 20000
-  - item_no: 1.24.1.11.1
-    description: Dimensioned overall cross section description.
-    unit: Item
-    quantity: 0
-    rate: 25000
-  - item_no: 1.24.1.12
-    description: Associated fire stops
-    unit: Item
-    quantity: 0
-    rate: 15000
-  - item_no: 1.24.1.12.1
-    description: Dimensioned overall cross section description.
-    unit: Item
-    quantity: 0
-    rate: 20000
-  - item_no: 1.24.2
-    description: Shutters & Hatches
-    unit: Item
-    quantity: 0
-    rate: 35000
-  - item_no: 1.24.2.3
-    description: Roller shutters
-    unit: Item
-    quantity: 0
-    rate: 45000
-  - item_no: 1.24.2.3.1
-    description: Dimensioned description or diagram.
-    unit: Item
-    quantity: 0
-    rate: 30000
-  - item_no: 1.24.2.3.2
-    description: Dimensioned description or diagram.
-    unit: Item
-    quantity: 0
-    rate: 35000
-  - item_no: 1.24.2.6.1
-    description: Dimensioned description or diagram.
-    unit: Item
-    quantity: 0
-    rate: 40000
-  - item_no: 1.24.2.12
-    description: Associated fire stops
-    unit: Item
-    quantity: 0
-    rate: 18000
-  - item_no: 1.24.2.12.1
-    description: Dimensioned overall cross section description.
-    unit: Item
-    quantity: 0
-    rate: 22000
-  - item_no: 1.24.2.13
-    description: Associated smoke stops
-    unit: Item
-    quantity: 0
-    rate: 16000
-  - item_no: 1.24.2.13.1
-    description: Dimensioned overall cross section description.
-    unit: Item
-    quantity: 0
-    rate: 20000
-  - item_no: 1.24.3
-    description: Sliding or folding doors & partitions
-    unit: Item
-    quantity: 0
-    rate: 50000
-  - item_no: 1.24.3.5
-    description: Sliding folding partitions
-    unit: Item
-    quantity: 0
-    rate: 40000
-  - item_no: 1.24.3.5.1
-    description: Dimensioned description or diagram.
-    unit: Item
-    quantity: 0
-    rate: 30000
-  - item_no: 1.24.4.8.1
-    description: Dimensioned description or diagram.
-    unit: Item
-    quantity: 0
-    rate: 35000
-  - item_no: 1.24.5
-    description: Associated glass & glazing
-    unit: Item
-    quantity: 0
-    rate: 28000
-  - item_no: 1.24.5.14
-    description: Glass, type stated
-    unit: Item
-    quantity: 0
-    rate: 32000
-  - item_no: 1.24.5.14.1
-    description: "Thickness of glass or overall thickness of sealed \nunit stated."
-    unit: Item
-    quantity: 0
-    rate: 38000
-  - item_no: 1.23.5
-    description: Louvres, shutters, canopies and blinds
-    unit: Item
-    quantity: 0
-    rate: 42000
-  - item_no: 1.23.5.7
-    description: Louvres and frames
-    unit: Item
-    quantity: 0
-    rate: 35000
-  - item_no: 1.23.5.7.1
-    description: Dimensioned description or diagram.
-    unit: Item
-    quantity: 0
-    rate: 28000
-  - item_no: 1.23.6
-    description: Associated glass & glazing
-    unit: Item
-    quantity: 0
-    rate: 25000
-  - item_no: 1.23.6.8
-    description: Glass, type stated
-    unit: Item
-    quantity: 0
-    rate: 30000
-  - item_no: 1.23.6.8.1
-    description: "Thickness of glass or overall thickness of sealed \nunit stated."
-    unit: Item
-    quantity: 0
-    rate: 35000
-  - item_no: 1.23.6.9
-    description: Louvre blades
-    unit: Item
-    quantity: 0
-    rate: 20000
-  - item_no: 1.23.6.9.1
-    description: "Thickness of glass or overall thickness of sealed \nunit stated."
-    unit: Item
-    quantity: 0
-    rate: 25000
-  - item_no: 1.23.7
-    description: Associated ironmongery
-    unit: Item
-    quantity: 0
-    rate: 18000
-  - item_no: 1.23.7.10
-    description: Type of item, unit or set stated
-    unit: Item
-    quantity: 0
-    rate: 22000
-  - item_no: 1.23.7.10.1
-    description: Method of fixing, nature of base
-    unit: Item
-    quantity: 0
-    rate: 28000
-  - item_no: '1.24'
-    description: DOORS, SHUTTERS AND HATCHES
-    unit: Item
-    quantity: 0
-    rate: 60000
-  - item_no: 1.24.0.1.5
-    description: "Drawings; that must accompany this section of \nmeasurement."
-    unit: Item
-    quantity: 0
-    rate: 30000
-  - item_no: 1.24.0.1.5.1
-    description: "Floor plans; door schedule; ironmongery \nschedule."
-    unit: Item
-    quantity: 0
-    rate: 40000
-  - item_no: 1.24.0.2.5.1
-    description: "Kind and quality of materials and, if timber, \ndescribing if wrot\
-      \ or sawn; preservation \ntreatments; surface treatment applied as part of \n\
-      the poduction process; selection and protection \nfor subsequent treatment or\
-      \ clear finish; matching \ngrain or colour; limit of planning margins; method\
-      \ \nof jointing and constructionwhere not at the \ndixcretion of the contractor;\
-      \ form of construction \nand jointing where not at the discretion of the \n\
-      contractor; method of fixing where not at the \ndiscretion of the contractor\
-      \ and background \nwhere vulnerable."
-    unit: Item
-    quantity: 0
-    rate: 35000
-  - item_no: 1.24.0.3.5.1
-    description: Location of all doors and door reference number.
-    unit: Item
-    quantity: 0
-    rate: 25000
-  - item_no: 1.24.1
-    description: Doors & frames
-    unit: Item
-    quantity: 0
-    rate: 55000
-  - item_no: 1.24.1.1.1
-    description: Detailed description of set.
-    unit: Item
-    quantity: 0
-    rate: 30000
-  - item_no: 1.24.1.1.2
-    description: Structural opening size.
-    unit: Item
-    quantity: 0
-    rate: 35000
-  - item_no: 1.24.1.2.1
-    description: Dimensioned description or diagram.
-    unit: Item
-    quantity: 0
-    rate: 40000
-- section: H. Plumbing & Drainage
-  items:
-  - item_no: H.1
-    description: Water supply pipes, PVC 25mm, complete with fittings
-    unit: L.S
-    quantity: 0
-    rate: 20000.0
-  - item_no: H.2
-    description: Drainage pipes, PVC 100mm, complete with fittings
-    unit: L.S
-    quantity: 0
-    rate: 15000.0
-  - item_no: H.3
-    description: Sanitary ware - wash hand basin, complete with taps
-    unit: 'No'
-    quantity: 0
-    rate: 50000.0
-  - item_no: H.4
-    description: Sanitary ware - WC suite, complete with cistern
-    unit: 'No'
-    quantity: 0
-    rate: 60000.0
-- section: I. Electrical Works
-  items:
-  - item_no: I.1
-    description: Electrical wiring, 2.5mm² PVC copper, complete with conduits
-    unit: L.S
-    quantity: 0
-    rate: 5000.0
-  - item_no: I.2
-    description: Light switches, 1-gang, complete with backbox
-    unit: 'No'
-    quantity: 0
-    rate: 4000.0
-  - item_no: I.3
-    description: Socket outlets, 13A, 2-gang, complete with backbox
-    unit: 'No'
-    quantity: 0
-    rate: 6000.0
-  - item_no: I.4
-    description: Light fittings, LED, complete with lamps
-    unit: 'No'
-    quantity: 0
-    rate: 8000.0
-  - item_no: I.5
-    description: Distribution board, 8-way, complete with MCBs
-    unit: 'No'
-    quantity: 0
-    rate: 80000.0
-- section: J. Painting & Decorating
-  items:
-  - item_no: J.1
-    description: Undercoat and emulsion paint, internal walls, two coats
-    unit: m²
-    quantity: 0
-    rate: 12000.0
-  - item_no: J.2
-    description: Gloss paint, external walls, two coats
-    unit: m²
-    quantity: 0
-    rate: 8000.0
-  - item_no: J.3
-    description: Ceiling paint, emulsion, two coats
-    unit: m²
-    quantity: 0
-    rate: 10000.0
-- section: K. External Works
-  items:
-  - item_no: K.1
-    description: Paving, concrete slabs 600x600mm, compacted sand bedding
-    unit: m²
-    quantity: 0
-    rate: 12000.0
-  - item_no: K.2
-    description: Fencing, concrete posts and wire mesh, 2m high
-    unit: L.S
-    quantity: 0
-    rate: 20000.0
-  - item_no: K.3
-    description: Driveway, concrete 100mm thick, mix ratio 1:2:4
-    unit: m²
-    quantity: 0
-    rate: 15000.0
+- section: D. GROUND WORK(PROVISIONAL)
+  work_sections:
+  - name: D20 EXCAVATING AND FILLING
+    preambles:
+    - text: 'EXCAVATING: NORMAL GROUND'
+      items: []
+      sub_preambles:
+      - text: Topsoil
+        items:
+        - item_no: A
+          description: 150mm average depth
+          unit: Item
+          quantity: 0
+          rate: 0.0
+    - text: Trench for concrete foundation
+      items:
+      - item_no: B
+        description: Maximum depth, not exceeding 2.00m
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      sub_preambles:
+      - text: Pits for column bases
+        items:
+        - item_no: C
+          description: Maximum depth, not exceeding 2.00m
+          unit: Item
+          quantity: 0
+          rate: 0.0
+  - name: DISPOSAL
+    preambles:
+    - text: Excavated material
+      items:
+      - item_no: D
+        description: off site
+        unit: Item
+        quantity: 0
+        rate: 0.0
+  - name: SELECTED EXCAVATED MATERIAL
+    preambles:
+    - text: Filling to excavations and working space
+      items:
+      - item_no: E
+        description: over 250mm average thick, arising from excavations
+        unit: Item
+        quantity: 0
+        rate: 0.0
+  - name: 'HARDCORE: ROCK LATERITE AS SPECIFIED'
+    preambles:
+    - text: Filling to make up levels
+      items:
+      - item_no: F
+        description: Hardcore:Rock granite, 225mm thick, well compacted and consolidated
+          in 150mm layers
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      - item_no: G
+        description: Hardcore:Rock granite, 150mm thick well compacted and consolidated
+          in 150mm layers
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      - item_no: H
+        description: Laterite filling, 225mm thick, obtained on site, depositing in
+          layers 150mm maximum thickness, compacted and consolidated
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      - item_no: J
+        description: Laterite filling, 150mm thick, obtained on site, depositing in
+          layers 150mm maximum thickness, compacted and consolidated
+        unit: Item
+        quantity: 0
+        rate: 0.0
+  - name: SURFACE TREATMENT
+    items:
+    - item_no: K
+      description: Level and compact bottom of excavation to receive concrete foundations,column
+        bases and trenches
+      unit: Item
+      quantity: 0
+      rate: 0.0
+    - item_no: L
+      description: Dieldrex 20 anti-termite treatment to surfaces of excavations
+      unit: Item
+      quantity: 0
+      rate: 0.0
+  - name: DAMP PROOFING MEMBRANES
+    items:
+    - item_no: M
+      description: Single layer with 150mm side and end laps, laid, horizontally over
+        300mm wide
+      unit: Item
+      quantity: 0
+      rate: 0.0
+- section: E. IN SITU CONCRETE/PRECAST CONCRETE
+  work_sections:
+  - name: E10 INSITU CONCRETE
+    preambles:
+    - text: PLAIN(1:10/40mm aggregates)
+      items: []
+      sub_preambles:
+      - text: Blinding
+        items:
+        - item_no: A
+          description: 50mm  thick
+          unit: Item
+          quantity: 0
+          rate: 0.0
+    - text: 'PLAIN: (1:3:6/40mm aggregates)'
+      items:
+      - item_no: B
+        description: Foundations
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      sub_preambles:
+      - text: 'REINFORCED: (1:2:4/20mm aggregates)'
+        items:
+        - item_no: C
+          description: Concrete bed
+          unit: Item
+          quantity: 0
+          rate: 0.0
+        - item_no: D
+          description: Changes in floor level
+          unit: Item
+          quantity: 0
+          rate: 0.0
+        - item_no: E
+          description: Steps
+          unit: Item
+          quantity: 0
+          rate: 0.0
+        - item_no: F
+          description: Columns bases
+          unit: Item
+          quantity: 0
+          rate: 0.0
+        - item_no: G
+          description: Columns foundation.
+          unit: Item
+          quantity: 0
+          rate: 0.0
+        - item_no: H
+          description: Columns
+          unit: Item
+          quantity: 0
+          rate: 0.0
+        - item_no: J
+          description: Beams
+          unit: Item
+          quantity: 0
+          rate: 0.0
+        - item_no: K
+          description: Suspended slab
+          unit: Item
+          quantity: 0
+          rate: 0.0
+        - item_no: L
+          description: Roof beams
+          unit: Item
+          quantity: 0
+          rate: 0.0
+        - item_no: M
+          description: Concrete facia
+          unit: Item
+          quantity: 0
+          rate: 0.0
+        - item_no: N
+          description: Lintels
+          unit: Item
+          quantity: 0
+          rate: 0.0
+        - item_no: P
+          description: Staircase, sloping, not exceeding 15o
+          unit: Item
+          quantity: 0
+          rate: 0.0
+  - name: E30 REINFORCEMENT FOR INSITU CONCRETE(PROVISIONAL)
+    preambles:
+    - text: All reinforcement to Thermo-Mechanically Treated standard specifications
+      items: []
+      sub_preambles:
+      - text: Bars, deformed high yield, straight lengths, bent
+        items: []
+    - text: Columns foundation and column bases
+      items:
+      - item_no: Q
+        description: 16-10mm bars
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      sub_preambles:
+      - text: 'FABRIC REINFORCEMENT : TO BS 4483'
+        items: []
+    - text: BRC mesh fabric Ref. Nr. 193, weighing 3.022kg/sm with 250mm end laps
+        and 150mm side laps to bed
+      items:
+      - item_no: R
+        description: Fabric wire mesh
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      sub_preambles:
+      - text: Bars, deformed high yield, straight lengths, bent
+        items: []
+    - text: Columns, beams, lintels, suspended slaps, staircase, concrete facia, etc.
+      items:
+      - item_no: S
+        description: 12-10mm diameter bars
+        unit: Item
+        quantity: 0
+        rate: 0.0
+  - name: E20 FORMWORK FOR IN SITU CONCRETE
+    preambles:
+    - text: 'FORMWORK: SAWN TO:'
+      items:
+      - item_no: A
+        description: Sides of column bases 250-500mm high
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      - item_no: B
+        description: Vertical sides of columns foundation
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      - item_no: C
+        description: Edges of bed,150mm girth
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      - item_no: D
+        description: Changes in floor level,150mm girth
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      - item_no: E
+        description: Face of steps, 150mm girth
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      - item_no: F
+        description: Vertical Sides of columns
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      - item_no: G
+        description: Sides and soffit of beams
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      - item_no: H
+        description: Horizontal soffits of suspended slab
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      - item_no: J
+        description: Edges of suspended slab, 150mm girth
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      - item_no: K
+        description: Sides and soffit of roof beams
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      - item_no: L
+        description: Sides and soffit of roof lintels
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      - item_no: M
+        description: Horizontal soffits of landing
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      - item_no: N
+        description: Edges of landing, 150mm girth
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      - item_no: P
+        description: Sloping soffits of waist, not exceeding 150
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      - item_no: Q
+        description: Edges of waist, 150mm girth
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      - item_no: R
+        description: Faces of steps, 150mm girth
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      - item_no: S
+        description: Sides of steps, 250mm girth
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      - item_no: T
+        description: Faces of concrete facia
+        unit: Item
+        quantity: 0
+        rate: 0.0
+- section: F. MASONRY:EXTERNAL AND INTERNAL WALLS
+  work_sections:
+  - name: F10 BRICK/BLOCK WALLING
+    preambles:
+    - text: BLOCKWORK; 225 x 450 NOMINAL; LAID STRETCHER BOND; CEMENT MORTAR (1:3),
+        FILLED SOLID WITH CONCRETE (1:3:6/40MM AGGREGATES
+      items: []
+      sub_preambles:
+      - text: Foundations
+        items:
+        - item_no: A
+          description: 230 thick solid foundation block walls
+          unit: Item
+          quantity: 0
+          rate: 0.0
+    - text: BLOCKWORK, 225 x 450 NOMINAL, LAID STRETCHER BOND, CEMENT MORTAR (1:3)
+      items: []
+      sub_preambles:
+      - text: Walls
+        items:
+        - item_no: B
+          description: 230mm thick hollow blocks
+          unit: Item
+          quantity: 0
+          rate: 0.0
+        - item_no: C
+          description: 150mm thick hollow blocks
+          unit: Item
+          quantity: 0
+          rate: 0.0
+- section: G. STRUCTURAL/CARCASSING METAL/TIMBER
+  work_sections:
+  - name: G20 STRUCTURAL STEEL/ROOF MEMBERS
+    items:
+    - item_no: D
+      description: Allow a provisional sum of N………….. for ballustrtrading to staircase
+      unit: Item
+      quantity: 0
+      rate: 0.0
+  - name: G20.9 ROOF MEMBERS
+    preambles:
+    - text: 'Sawn traeted hardwood in:'
+      items:
+      - item_no: E
+        description: 150X50 rafters
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      - item_no: F
+        description: 150x50 tie beams
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      - item_no: G
+        description: 100X50 struts/posts
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      - item_no: H
+        description: 75x75mm purlins
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      - item_no: J
+        description: 50x50mm noggins
+        unit: Item
+        quantity: 0
+        rate: 0.0
+- section: H. CLADDING/COVERING
+  work_sections:
+  - name: H72 ALUMINIUM STRIP/SHEET COVERINMGS/FLASHINGS
+    preambles:
+    - text: 0.55mm Aluzinc, stone coated coloured GERARD roofing sheets fixed to timber
+        purlins
+      items:
+      - item_no: K
+        description: Roof covering
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      sub_preambles:
+      - text: Ridge capping
+        items:
+        - item_no: L
+          description: 0.55mm thick, 600mm wide
+          unit: Item
+          quantity: 0
+          rate: 0.0
+    - text: Hip capping
+      items:
+      - item_no: M
+        description: 0.55mm thick, 600mm wide
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      sub_preambles:
+      - text: Roof gutter capping
+        items:
+        - item_no: N
+          description: 0.55mm thick, 450mm wide
+          unit: Item
+          quantity: 0
+          rate: 0.0
+    - text: Eaves angle
+      items:
+      - item_no: P
+        description: 0.55mm thick, 150mm wide
+        unit: Item
+        quantity: 0
+        rate: 0.0
+- section: K. LININGS/SHEETING/DRY PARTITIONING
+  work_sections:
+  - name: K10 PLASTERBOARD, DRY LINING/PARTITIONS/ CEILINGS.
+  - name: K40.1 CEILINGS
+    preambles:
+    - text: Internal  work
+      items: []
+      sub_preambles:
+      - text: Suspended grid ceiling system
+        items: []
+    - text: Ceiling linning
+      items:
+      - item_no: A
+        description: Provide and apply Plaster of Paris (POP) ceiling finish, 12 mm
+          thick, smooth finish, on timber noggins framework (timber noggins measured
+          and priced separately), including joint reinforcement, primer, and two coats
+          of emulsion paint complete as specified. Ceiling to be level, true, and
+          free from cracks, with all necessary scaffolding and site protection.
+        unit: Item
+        quantity: 0
+        rate: 0.0
+- section: L. WINDOWS/DOORS/STAIRS
+  work_sections:
+  - name: METAL WINDOWS
+    preambles:
+    - text: 'Powder coated Aluminium  windows in tower profiles and and standard tower
+        Aluminium window frames;  complete ironmongery; insect corner  joint; burglar
+        bars; neoprene gasket system and  all necessary fittings and accessories;
+        including lugging, pinning and pointing in lugs to blockwork or concretework
+        and pointing all round both with approved mastic: All in accordance with Architect''s
+        instructions'
+      items: []
+      sub_preambles:
+      - text: Casement windows and frames, 6mm thick glazing panels
+        items:
+        - item_no: B
+          description: Window size 1900x5050mm high
+          unit: Item
+          quantity: 0
+          rate: 0.0
+        - item_no: C
+          description: Window size 900x3000mm high
+          unit: Item
+          quantity: 0
+          rate: 0.0
+        - item_no: D
+          description: Window size 900x1500mm high
+          unit: Item
+          quantity: 0
+          rate: 0.0
+        - item_no: E
+          description: Window size 900x1200mm high
+          unit: Item
+          quantity: 0
+          rate: 0.0
+        - item_no: F
+          description: Window size 900x600mm high
+          unit: Item
+          quantity: 0
+          rate: 0.0
+  - name: L20 DOORS/SHUTTERS/HATCHES
+    preambles:
+    - text: 'Purpose made steel doors in 230x50x5mm thick steel frame, steel and tinted
+        glazing panels finished in dulux gloss  paint, complete ironmongery and  all
+        necessary fittings and accessories; including lugging, pinning and pointing
+        in lugs to blockwork or concretework and pointing all round both with approved
+        mastic: All in accordance with Architect''s instructions.'
+      items: []
+      sub_preambles:
+      - text: Security Doors and Frames, Purpose made
+        items:
+        - item_no: G
+          description: Door size 1200x2100mm high
+          unit: Item
+          quantity: 0
+          rate: 0.0
+        - item_no: H
+          description: Door size 900x2100mm high
+          unit: Item
+          quantity: 0
+          rate: 0.0
+    - text: 44mm thick wrought finish solid core with 6mm MDF wood with all round
+        and 150mm meter knicker plate, finished in wallnut colour
+      items:
+      - item_no: J
+        description: Door size 1200x2100mm high
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      - item_no: K
+        description: Door size 900x2400mm high
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      - item_no: L
+        description: Door size 750x2100mm high
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      sub_preambles:
+      - text: Ironmongery
+        items:
+        - item_no: A
+          description: Pair of 100mm brass butt hinges
+          unit: Item
+          quantity: 0
+          rate: 0.0
+        - item_no: B
+          description: Set of union mortice locks
+          unit: Item
+          quantity: 0
+          rate: 0.0
+- section: M. SURFACE FINISHES
+  preambles:
+  - text: Internal work
+    items: []
+  work_sections:
+  - name: 'M10 SAND: CEMENT/ CONCRETE SCREEDS/TOPPINGS'
+    preambles:
+    - text: CEMENT-SAND (1:3) BEDS AND BACKINGS, TO RECEIVE SUBSEQUENT FINISH
+      items: []
+      sub_preambles:
+      - text: Walls, over 300mm wide
+        items:
+        - item_no: C
+          description: Floated, 12mm thick to receive ceramic wall tiles
+          unit: Item
+          quantity: 0
+          rate: 0.0
+        - item_no: D
+          description: Ditto to surfaces not exceeding 250mm wide to receive ceramic
+            wall tiles
+          unit: Item
+          quantity: 0
+          rate: 0.0
+    - text: Floors, over 300mm wide
+      items:
+      - item_no: E
+        description: 32mm  thick average, screeded bed,to receive vitrified ceramic
+          floor tiles
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      - item_no: F
+        description: Ditto to surfaces not exceeding 250mm wide to receive ceramic
+          floor tiles
+        unit: Item
+        quantity: 0
+        rate: 0.0
+  - name: M20 PLASTERED/RENDERED/ ROUGHCAST COATINGS
+    preambles:
+    - text: CEMENT-SAND (1:6), PLASTERING, FINISHING TROWELLED SMOOTH
+      items: []
+      sub_preambles:
+      - text: 15mm thick
+        items: []
+    - text: Surfaces over 300 wide
+      items:
+      - item_no: G
+        description: Walls
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      - item_no: H
+        description: Horizontal sofits of suspended slabs
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      - item_no: J
+        description: Sloping sofits of staircase, not exceeding 150
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      sub_preambles:
+      - text: Surfaces not exceeding 300 wide
+        items:
+        - item_no: K
+          description: Reveals
+          unit: Item
+          quantity: 0
+          rate: 0.0
+        - item_no: L
+          description: Edges of staircase
+          unit: Item
+          quantity: 0
+          rate: 0.0
+  - name: M40 STONE/CONCRETE/QUARRY/  CERAMIC TILING/ MOSAIC /GRANITE /VITRIFIED TILING
+    preambles:
+    - text: GLAZED CERAMIC WALL TILING, 300 X 300 X 6mm, ON CEMENT AND SAND SCREEDED
+        BACKING (MEASURED SEPARATELY), STRAIGHT BUTT JOINTS, FLUSH POINTING WITH WHITE
+        GROUT
+      items: []
+      sub_preambles:
+      - text: Walls
+        items:
+        - item_no: M
+          description: over 300 wide, internal
+          unit: Item
+          quantity: 0
+          rate: 0.0
+        - item_no: N
+          description: Surfaces not exceeding 300 wide
+          unit: Item
+          quantity: 0
+          rate: 0.0
+  - name: M40 STONE/CONCRETE/QUARRY/  CERAMIC TILING/ MOSAIC /GRANITE /VITRIFIED TILING
+    preambles:
+    - text: HIGH QUALITY UNGLAZED/ DULY PATTERNED SPANISH VITRIFIED CERAMIC FLOOR
+        TILING, 300X300X8MM, ON CEMENT AND SAND SCREEDED BED,  BUTT JOINTS, FLUSH
+        POINTING WITH WHITE CEMENT GROUT
+      items:
+      - item_no: A
+        description: On  floors over 300mm wide
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      - item_no: B
+        description: Surfaces not exceeding 300 wide
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      - item_no: C
+        description: Skirting, 100mm girth.
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      sub_preambles:
+      - text: HIGH QUALITY UNGLAZED/ DULY PATTERNED NON SLIP VITRIFIED CERAMIC FLOOR
+          TILING, 300X300X8MM, ON CEMENT AND SAND SCREEDED BED,  BUTT JOINTS, FLUSH
+          POINTING WITH WHITE CEMENT GROUT
+        items:
+        - item_no: D
+          description: On  floors over 300mm wide
+          unit: Item
+          quantity: 0
+          rate: 0.0
+        - item_no: E
+          description: Surfaces not exceeding 300 wide
+          unit: Item
+          quantity: 0
+          rate: 0.0
+    - text: External work
+      items: []
+      sub_preambles:
+      - text: CEMENT-SAND (1:3), PLASTERING, FINISHING TROWELLED SMOOTH
+        items: []
+    - text: 15mm thick
+      items: []
+      sub_preambles:
+      - text: Surfaces exceeding 300mm wide
+        items:
+        - item_no: F
+          description: Walls
+          unit: Item
+          quantity: 0
+          rate: 0.0
+        - item_no: G
+          description: Faces of concrete facia
+          unit: Item
+          quantity: 0
+          rate: 0.0
+  - name: M60 PAINTING /CLEAR FINISHING
+    preambles:
+    - text: Internal and external works
+      items: []
+      sub_preambles:
+      - text: 'Prepare, PRIME and apply TWO coats of HIGH Quality DULUX or other equally
+          approved EMULSION paint on:'
+        items: []
+    - text: Internal work
+      items:
+      - item_no: H
+        description: Walls, over 300 girth
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      - item_no: J
+        description: Rendered soffit of suspended slab, width exceeding 300mm
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      - item_no: K
+        description: Ditto surfaces not exceeding 300mm wide, internal
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      sub_preambles:
+      - text: External
+        items:
+        - item_no: L
+          description: Walls, over 300 girth
+          unit: Item
+          quantity: 0
+          rate: 0.0
+        - item_no: M
+          description: Faces and soffis of concrete facia, over 300mmgirth
+          unit: Item
+          quantity: 0
+          rate: 0.0
+- section: N. FURNITURE/EQUIPMENT
+  work_sections:
+  - name: N10 General fixtures/furnishings/equipment
+    preambles:
+    - text: Fixtures, furnishings and equipment not associated with services
+      items:
+      - item_no: A
+        description: Mirror, 4mm silvered float glass, with arrissed edges, mounted
+          on walls with and including chromium plated dome-headed drive screws
+        unit: Item
+        quantity: 0
+        rate: 0.0
+  - name: N11 Domestic kitchen fittings
+    preambles:
+    - text: Domestic kitchen of all kinds including accessories, cupboards, sinks,
+        cookers, grills, refrigirators etc
+      items: []
+      sub_preambles:
+      - text: 'Supply and install the following:'
+        items:
+        - item_no: B
+          description: Double bowl Double tray sink
+          unit: Item
+          quantity: 0
+          rate: 0.0
+        - item_no: C
+          description: Approved dual‑fuel cooker (4 gas burners + 2 electric plates),
+            complete with oven, grill, and fittings
+          unit: Item
+          quantity: 0
+          rate: 0.0
+        - item_no: D
+          description: Approved cooker control unit
+          unit: Item
+          quantity: 0
+          rate: 0.0
+        - item_no: E
+          description: Supply and install  170L, single door LG REFRIGERATOR, Ref.
+            201 SLBB or other equal and approved
+          unit: Item
+          quantity: 0
+          rate: 0.0
+        - item_no: F
+          description: Allow for the supply and installation of drawers, worktops,
+            hanging cupboards, waste bins, towel rails and other accessories in accordance
+            with Architect/supervising officer's instructions.
+          unit: Item
+          quantity: 0
+          rate: 0.0
+  - name: N13 SANITARY APPLIANCES / FITTINGS
+    preambles:
+    - text: Applainces for health, Hygiene and personal washishing, together with
+        their accessories, but excluding sinks and domestic kitchens
+      items:
+      - item_no: G
+        description: Domestic bath; rectangular acrylic bath tray, size ≈ 1700 × 700 × 400 mm;
+          sanitary‑grade acrylic reinforced with fiberglass; smooth, non‑porous finish;
+          complete with chrome‑plated overflow, waste outlet, and 40 mm PVC trap;
+          mounted on concrete or steel frame base, properly leveled and sealed with
+          waterproof silicone; connected to hot and cold water supply via approved
+          mixer tap; tested for leaks and proper drainage; all complete as specified.
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      - item_no: H
+        description: Shower tray and accessories; sanitary acrylic or ceramic tray,
+          size ≈ 900 × 900 mm; non‑slip surface, reinforced underside; complete with
+          chrome‑plated waste outlet and trap; chrome‑plated brass or stainless‑steel
+          shower pole (25–32 mm Ø) with adjustable bracket; chrome‑plated shower rose
+          (100–150 mm Ø) with adjustable spray pattern; single‑lever or thermostatic
+          mixer tap, chrome finish, wall‑mounted, with diverter valve and flexible
+          hose; all fittings installed true and level, joints sealed watertight, tested
+          under pressure, cleaned and polished after installation; all complete as
+          specified.
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      - item_no: J
+        description: Water closet; low level suite; P or S trap, wash down type; white
+          glazed TWYFORD,EAGO, RAK, VILLEROY and BOCH or approved equal; heavy duty
+          white plastic ring seat and cover; 9 litre white vitreous china cistern
+          and brackets; 13mm low pressure ball valve with plastic float; 13mm galv
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      - item_no: K
+        description: Urinal closet; low level suite; P or S trap, wash down type;
+          white glazed TWYFORD,EAGO, RAK, VILLEROY and BOCH or approved equal; heavy
+          duty white plastic ring seat and cover; 9 litre white vitreous china cistern
+          and brackets; 13mm low pressure ball valve with plastic float; 13mm galv
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      - item_no: L
+        description: Wash hand basin; wall mounted; to B.S. 1188; TWYFORD,EAGO, RAK,
+          VILLEROY and BOCH or approved equal; 560x405mm; 50mm chromium plated waste/strainer;
+          32mm plastic bottle trap; overflow, chain, stay and black plastic plug;
+          pair of 13mm chromium plated easy clean pillar taps to B.S. 101
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      - item_no: M
+        description: 30 Litres capacity EUROLOX water heater,, or approved equal,  wall
+          mounted, pair of 13mm chromium plated easy clean pillar taps to B.S. 1010,
+          fixed to and including pair of painted galvanized mild steel cantilever
+          brackets, plugged and screwed
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      - item_no: N
+        description: Towel rail, stainless steel, length 800mm, screwed to wall with
+          and including drive screws, as Engineer's specification
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      - item_no: P
+        description: Stainless steel soap dish,  screwed to wall with and including
+          drive screws, as Engineer's  specifications
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      - item_no: A
+        description: Toilet roll holder, plastic roller and chromium plated body,
+          length 100mm, screwed to wall with and including drive screws, as Engineer's
+          specification
+        unit: Item
+        quantity: 0
+        rate: 0.0
+- section: S. PIPED SUPPLY SYSTEMS
+  work_sections:
+  - name: S10 COLD WATER
+    preambles:
+    - text: 'Supply and lay the following in accordance with Mechanical Engineer''s
+        Imstructions:'
+      items: []
+      sub_preambles:
+      - text: Approved PVC(TIGER) pipes.
+        items:
+        - item_no: B
+          description: Allow a provisional sum (N...................) for the supply
+            and installation of cold water pipes in accordance with MECHANICAL ENGINEER'S
+            specifications
+          unit: Item
+          quantity: 0
+          rate: 0.0
+        - item_no: C
+          description: Floor drain, 50mm, stainless steel, 32mm drawn copper S-Trap,
+            mounted flush with floor finish, with galvanized wire strainer, as Engineer's
+            specification
+          unit: Item
+          quantity: 0
+          rate: 0.0
+- section: U. VENTILATION/AIR CONDITIONING SYSTEMS
+  preambles:
+  - text: 'Supply and fix the follwing:'
+    items: []
+  work_sections:
+  - name: U11 TOILET VENTILATION
+    items:
+    - item_no: D
+      description: 6" wall mounted ventilating/extractor fan
+      unit: Item
+      quantity: 0
+      rate: 0.0
+  - name: U41 FAN - COIL AIRCONDITIONING
+    items:
+    - item_no: E
+      description: Newcime or equl and approved ceiling fan complete with fan regulator
+      unit: Item
+      quantity: 0
+      rate: 0.0
+    preambles:
+    - text: LG or equal and approved split unit air conditioners
+      items:
+      - item_no: F
+        description: 24,000 BTU/HR Split unit Air Conditioner
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      - item_no: G
+        description: 18,000 BTU/HR Split unit Air Conditioner
+        unit: Item
+        quantity: 0
+        rate: 0.0
+- section: W. COMMUNICATIONS/SECURITY/CONTROL SYSTEMS
+  work_sections:
+  - name: 'W51: Earthing and bonding'
+    items:
+    - item_no: H
+      description: Earthing and bonding, 25 x 3 copper tape and earth rod
+      unit: Item
+      quantity: 0
+      rate: 0.0
+    preambles:
+    - text: with 600 x 600mm mat forming a basket and bonded to
+      items: []
+      sub_preambles:
+      - text: foundation reinforcement complete with salt and charcoal
+        items: []
+    - text: applied as specified
+      items: []
+  - name: Fire fighting installations
+    items:
+    - item_no: J
+      description: 2-zone fire alarm panel
+      unit: Item
+      quantity: 0
+      rate: 0.0
+    - item_no: K
+      description: Fire alarm bell
+      unit: Item
+      quantity: 0
+      rate: 0.0
+    - item_no: L
+      description: Fire alarm break glass
+      unit: Item
+      quantity: 0
+      rate: 0.0
+    - item_no: M
+      description: 9kg all purpose dry powder fire extinguisher
+      unit: Item
+      quantity: 0
+      rate: 0.0
+- section: V. ELECTRICAL/SUPPLY/POWER/LIGHT SYSTEMS
+  work_sections:
+  - name: 'V20: LV Distribution(Main)'
+    preambles:
+    - text: Equipment, Metal clad Distrbution Panel/Board
+      items: []
+      sub_preambles:
+      - text: surface/flush type as manufacured by ABB
+        items: []
+    - text: including all MCB, fuses back outlet connections to
+      items: []
+      sub_preambles:
+      - text: flush adaptable boxes, earth bonding, labels and
+        items: []
+    - text: fixing in accordance with manufacturer's instructions
+      items:
+      - item_no: A
+        description: 100A 8-way TP&N MCB distribution board
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      - item_no: B
+        description: 60A 4-way SP&N ELCB
+        unit: Item
+        quantity: 0
+        rate: 0.0
+  - name: 'V21: General lighting'
+    preambles:
+    - text: Lamp and luminaires, lighting fittings as manufactured
+      items: []
+      sub_preambles:
+      - text: by PHILIPS ELECTRICS or approved equal, fixed to soffit including all
+        items: []
+    - text: necessary accessories for complete
+      items:
+      - item_no: C
+        description: 1x100W Recessed ceiling lighting fitting
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      - item_no: D
+        description: 1x100W  wall lighting fitting
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      - item_no: E
+        description: 1x100W tungesten bulkhead lighting fitting complete THORN CAT.
+          NO OLG 1100
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      - item_no: F
+        description: 1x100W NOVA RANGE lighting fitting complete THORN CAT. NO NL
+          100
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      - item_no: G
+        description: 1x100W NOVA RANGE lighting fitting complete THORN CAT. NO NL
+          1060
+        unit: Item
+        quantity: 0
+        rate: 0.0
+  - name: 'V22: General LV Power'
+    preambles:
+    - text: Ancillaries, low voltage power socket outlets switches
+      items: []
+      sub_preambles:
+      - text: and contactors as manufactured by MK or ABB or
+        items: []
+    - text: MEM or approved equal complete with accessories
+      items:
+      - item_no: H
+        description: 13A Single switched socket outlets
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      - item_no: J
+        description: 13A Twin switched socket outlets
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      - item_no: K
+        description: 15A Single switched socket outlets
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      - item_no: L
+        description: 16A water heater outlet
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      - item_no: M
+        description: 30A TPN fuse switch for AC
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      - item_no: N
+        description: 1x15W mirror light outlet
+        unit: Item
+        quantity: 0
+        rate: 0.0
+  - name: 'Y60: Conduit and cable trunking'
+    preambles:
+    - text: Conduit, straight PVC pipe with flange joints in
+      items: []
+      sub_preambles:
+      - text: chases/floor screeds with and inlcuding conduit
+        items: []
+    - text: boxes, locknuts, brushes, couplers, bends, reducers,
+      items: []
+      sub_preambles:
+      - text: cutting and other necessary accessories
+        items:
+        - item_no: P
+          description: "Allow for chiseling wall/floor for new pvc conduit pipes and\
+            \ making good surfaces disturbed to match the adjoining     \nfinished\
+            \ surfaces"
+          unit: Item
+          quantity: 0
+          rate: 0.0
+        - item_no: Q
+          description: Allow a provisional sum of N............................. for
+            the supply and installation of Approved PVC conduiut pipes
+          unit: Item
+          quantity: 0
+          rate: 0.0
+    - text: 'Y61: HV/LV cable and wiring'
+      items: []
+      sub_preambles:
+      - text: Cables, PVC insulated cable as manufactured by
+        items:
+        - item_no: A
+          description: NOCACO or approved equal drawn into conduits or
+          unit: Item
+          quantity: 0
+          rate: 0.0
+    - text: ducts or laid down into trunking or laid in trenches
+      items: []
+      sub_preambles:
+      - text: including cable loops, terminations and glands
+        items:
+        - item_no: B
+          description: Allow a provisional sum of N............................cables
+            as described
+          unit: Item
+          quantity: 0
+          rate: 0.0
+  - name: 'Y74: Accessories for Electrical services'
+    preambles:
+    - text: Accessories as manufactured by MK or ABB including steel knock-out boxes
+        fixed to form complete installation
+      items:
+      - item_no: C
+        description: 5A 1 gang 1 way switch
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      - item_no: D
+        description: 5A 1 gang 2 way switch
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      - item_no: E
+        description: 5A 2 gang 1 way switch
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      - item_no: F
+        description: 5A 3 gang 3 way switch
+        unit: Item
+        quantity: 0
+        rate: 0.0
+      sub_preambles:
+      - text: SUMMARY
+        items: []
+    - text: MAIN BUILDING CARRIED TO GENERAL SUMMARY
+      items: []
 default_confidence: 0.5
 default_rate: 0.0
 confirmed: true
