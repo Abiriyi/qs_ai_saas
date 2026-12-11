@@ -3,7 +3,6 @@
 import json
 import logging
 
-from openai import OpenAI
 from django.conf import settings
 
 from qs_ai_project.context_loader import (
@@ -15,6 +14,8 @@ from qs_ai_project.context_loader import (
     get_default_location,
     get_rate_from_library_with_fallback,
 )
+
+from qs_ai_project.ai_provider import get_ai_client_and_model
 
 logger = logging.getLogger(__name__)
 
@@ -123,32 +124,19 @@ def _apply_defaults(data, default_lookup):
 class BoQAIGenerator:
 
     def __init__(self):
-        provider = getattr(settings, "AI_PROVIDER", "openai")
-
-        if provider == "groq":
-            api_key = getattr(settings, "GROQ_API_KEY", "")
-            if not api_key:
+        provider = str(getattr(settings, "AI_PROVIDER", "openai")).strip().lower()
+        self.client, self.model = get_ai_client_and_model()
+        if self.client is None:
+            if provider == "groq":
                 raise RuntimeError(
                     "AI_PROVIDER is 'groq' but GROQ_API_KEY is not set. "
-                    "Get a free key at https://console.groq.com/ or set "
+                    "Get a key at https://console.groq.com/ or set "
                     "AI_PROVIDER=openai."
                 )
-            self.client = OpenAI(
-                base_url=getattr(
-                    settings, "GROQ_BASE_URL", "https://api.groq.com/openai/v1"
-                ),
-                api_key=api_key,
+            raise RuntimeError(
+                "OPENAI_API_KEY is not set. Set AI_PROVIDER=groq with a "
+                "Groq key, or provide OPENAI_API_KEY."
             )
-            self.model = getattr(settings, "GROQ_MODEL", "llama-3.1-8b-instant")
-        else:
-            api_key = getattr(settings, "OPENAI_API_KEY", "")
-            if not api_key:
-                raise RuntimeError(
-                    "OPENAI_API_KEY is not set. Set AI_PROVIDER=groq with a "
-                    "Groq key, or provide OPENAI_API_KEY."
-                )
-            self.client = OpenAI(api_key=api_key)
-            self.model = getattr(settings, "OPENAI_MODEL", "gpt-4.1")
 
         # Load default measurement context for fallback
         self.default_lookup = _build_default_lookup(get_default_boq_items())

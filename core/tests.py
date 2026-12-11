@@ -1,9 +1,10 @@
 from django.core.exceptions import ValidationError
 from django.test import TestCase
+from django.urls import reverse
 
+from unittest.mock import patch
 from decimal import Decimal
 from types import SimpleNamespace
-from unittest.mock import patch
 
 from core.models import BaseTenantModel
 from core.tenant import get_current_org, reset_current_org, set_current_org
@@ -12,6 +13,34 @@ from documents.enums import DocumentStatus
 from documents.models import UploadedDocument
 from projects.models import Project
 from users.models import Organization, User
+
+
+class ReadinessEndpointTests(TestCase):
+    @patch("core.views.cache.get", return_value="ok")
+    @patch("core.views.cache.set")
+    @patch("core.views.connections")
+    def test_readyz_reports_database_and_cache_health(self, connections, cache_set, cache_get):
+        connections.__getitem__.return_value.cursor.return_value.__enter__.return_value.fetchone.return_value = (1,)
+
+        response = self.client.get(reverse("readyz"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {
+            "status": "ok",
+            "checks": {"database": True, "cache": True},
+        })
+
+    @patch("core.views.cache.get", return_value=None)
+    @patch("core.views.cache.set")
+    @patch("core.views.connections")
+    def test_readyz_returns_unavailable_when_dependency_fails(self, connections, cache_set, cache_get):
+        connections.__getitem__.side_effect = RuntimeError("database unavailable")
+
+        response = self.client.get(reverse("readyz"))
+
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json()["status"], "unavailable")
+        self.assertFalse(response.json()["checks"]["database"])
 
 
 class TenantContextTests(TestCase):

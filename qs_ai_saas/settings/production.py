@@ -36,9 +36,9 @@ SECURE_HSTS_PRELOAD = True
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 # Fly.io health checks reach the app over plain HTTP on the internal port.
-# Exempt the health path from the HTTPS redirect so the probe gets a 200
-# instead of a 301 (which would otherwise mark every machine unhealthy).
-SECURE_REDIRECT_EXEMPT = [r"^healthz/$"]
+# Exempt both probe paths from the HTTPS redirect so they receive their actual
+# health status instead of a 301.
+SECURE_REDIRECT_EXEMPT = [r"^healthz/$", r"^readyz/$"]
 
 # Static files are collected into STATIC_ROOT at build time and served
 # directly by WhiteNoise (added to MIDDLEWARE in base.py). The compressed

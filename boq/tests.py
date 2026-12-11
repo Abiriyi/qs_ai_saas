@@ -341,9 +341,9 @@ class BoQAPITest(SimpleTestCase):
 
         request = APIRequestFactory().post(
             "/api/boq/",
-            {"project_id": project_id, "name": "Sample BoQ", "total_amount": "1000"},
+            {"project_id": project_id, "name": "Sample BoQ"},
         )
-        request.user = Mock(organization_id="org-123", organization=Mock(id="org-123"))
+        request.user = Mock(organization_id="org-123", organization=Mock(id="org-123"), role="qs")
 
         with patch("boq.api.views.get_object_or_404", return_value=project), patch(
             "boq.api.views.BoQ.objects.create", return_value=created_boq
@@ -353,6 +353,38 @@ class BoQAPITest(SimpleTestCase):
         self.assertEqual(response.status_code, 201)
         self.assertEqual(response.data["id"], str(created_boq.id))
         create_mock.assert_called_once()
+        self.assertEqual(create_mock.call_args.kwargs["status"], "draft")
+        self.assertEqual(create_mock.call_args.kwargs["total_amount"], Decimal("0"))
+        self.assertFalse(create_mock.call_args.kwargs["is_frozen"])
+
+    def test_create_view_rejects_client_controlled_workflow_fields(self):
+        request = APIRequestFactory().post(
+            "/api/boq/",
+            {
+                "project_id": "123e4567-e89b-12d3-a456-426614174000",
+                "name": "Sample BoQ",
+                "status": "approved",
+            },
+        )
+        request.user = Mock(organization_id="org-123", role="qs")
+
+        response = BoQListView.as_view()(request)
+
+        self.assertEqual(response.status_code, 400)
+
+    def test_viewer_cannot_create_boq(self):
+        request = APIRequestFactory().post(
+            "/api/boq/",
+            {
+                "project_id": "123e4567-e89b-12d3-a456-426614174000",
+                "name": "Sample BoQ",
+            },
+        )
+        request.user = Mock(organization_id="org-123", role="viewer")
+
+        response = BoQListView.as_view()(request)
+
+        self.assertEqual(response.status_code, 403)
 
     def test_update_view_updates_boq(self):
         boq = Mock()
@@ -360,6 +392,7 @@ class BoQAPITest(SimpleTestCase):
         boq.name = "Old Name"
         boq.status = "draft"
         boq.total_amount = 1000
+        boq.is_frozen = False
         boq.project_id = "123e4567-e89b-12d3-a456-426614174000"
         boq.project = Mock(id="123e4567-e89b-12d3-a456-426614174000", name="Project Alpha")
         boq.sections = []
@@ -369,9 +402,9 @@ class BoQAPITest(SimpleTestCase):
 
         request = APIRequestFactory().patch(
             "/api/boq/123e4567-e89b-12d3-a456-426614174001/",
-            {"name": "New Name", "total_amount": "2500"},
+            {"name": "New Name"},
         )
-        request.user = Mock(organization_id="org-123")
+        request.user = Mock(organization_id="org-123", role="qs")
 
         queryset = Mock()
         queryset.get.return_value = boq
@@ -386,10 +419,11 @@ class BoQAPITest(SimpleTestCase):
     def test_delete_view_soft_deletes_boq(self):
         boq = Mock()
         boq.id = "123e4567-e89b-12d3-a456-426614174001"
+        boq.is_frozen = False
         boq.soft_delete = Mock()
 
         request = APIRequestFactory().delete("/api/boq/123e4567-e89b-12d3-a456-426614174001/")
-        request.user = Mock(organization_id="org-123")
+        request.user = Mock(organization_id="org-123", role="qs")
 
         queryset = Mock()
         queryset.get.return_value = boq
@@ -423,7 +457,7 @@ class BoQAPITest(SimpleTestCase):
         boq.sections = []
 
         request = APIRequestFactory().get(f"/api/boq/?project_id={project_id}")
-        request.user = Mock(organization_id="org-123")
+        request.user = Mock(organization_id="org-123", role="qs")
 
         with patch("boq.api.views.BoQ.objects.filter", return_value=[boq]) as filter_mock:
             response = BoQListView.as_view()(request)
@@ -454,7 +488,7 @@ class BoQAPITest(SimpleTestCase):
         boq.sections = []
 
         request = APIRequestFactory().get("/api/boq/123e4567-e89b-12d3-a456-426614174001/")
-        request.user = Mock(organization_id="org-123")
+        request.user = Mock(organization_id="org-123", role="qs")
 
         queryset = Mock()
         queryset.get.return_value = boq
@@ -632,7 +666,7 @@ class BoQSectionItemAPITest(SimpleTestCase):
             "/api/boq/123e4567-e89b-12d3-a456-426614174010/sections/",
             {"name": "Substructure", "order": 1},
         )
-        request.user = Mock(organization_id="org-123")
+        request.user = Mock(organization_id="org-123", role="qs")
 
         queryset = Mock()
         queryset.get.return_value = boq
@@ -682,7 +716,7 @@ class BoQSectionItemAPITest(SimpleTestCase):
                 "source_reference": "pdf:1",
             },
         )
-        request.user = Mock(organization_id="org-123")
+        request.user = Mock(organization_id="org-123", role="qs")
 
         section_queryset = Mock()
         section_queryset.get.return_value = section
@@ -719,7 +753,7 @@ class BoQSectionItemAPITest(SimpleTestCase):
             "/api/boq/123e4567-e89b-12d3-a456-426614174010/sections/123e4567-e89b-12d3-a456-426614174011/items/123e4567-e89b-12d3-a456-426614174012/",
             {"description": "Concrete", "quantity": "12"},
         )
-        request.user = Mock(organization_id="org-123")
+        request.user = Mock(organization_id="org-123", role="qs")
 
         item_queryset = Mock()
         item_queryset.get.return_value = item

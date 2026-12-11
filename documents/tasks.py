@@ -3,7 +3,13 @@
 import logging
 
 from celery import shared_task
-from django.db import transaction
+from botocore.exceptions import (
+    ConnectTimeoutError,
+    ConnectionClosedError,
+    EndpointConnectionError,
+    ReadTimeoutError,
+)
+from django.db import InterfaceError, OperationalError, transaction
 
 from core.tasks import TenantAwareTask
 
@@ -30,7 +36,16 @@ def test_task():
 @shared_task(
     bind=True,
     base=TenantAwareTask,
-    autoretry_for=(Exception,),
+    autoretry_for=(
+        OperationalError,
+        InterfaceError,
+        TimeoutError,
+        ConnectionError,
+        EndpointConnectionError,
+        ConnectionClosedError,
+        ReadTimeoutError,
+        ConnectTimeoutError,
+    ),
     retry_backoff=60,
     max_retries=5,
 )

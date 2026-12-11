@@ -122,8 +122,11 @@ Tigris via `django-storages`.
 
 ## 6. Health checks & scaling
 
-- `qs-ai-api` exposes `GET /healthz/` (DB-free) for Fly.io health checks; it is
-  exempt from the HTTPS redirect so the probe gets a 200 over plain HTTP.
+- `qs-ai-api` exposes `GET /healthz/` as a dependency-free liveness check and
+  `GET /readyz/` to check PostgreSQL and Redis availability. Fly checks both;
+  `/healthz/` is exempt from the HTTPS redirect so the probe gets a 200 over
+  plain HTTP. Worker availability should be monitored through Flower or queue
+  alerts because the worker process does not expose an HTTP service.
 - Scale the web tier: `fly scale count web=2 --app qs-ai-api`
 - Scale workers for throughput: `fly scale count worker=2 --app qs-ai-worker`
   (each worker runs `CELERY_CONCURRENCY=2` prefetching one task at a time).

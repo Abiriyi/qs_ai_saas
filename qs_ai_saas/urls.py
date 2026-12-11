@@ -31,6 +31,7 @@ from core.views import (
     project_detail,
     project_pricing_review,
     project_workflow,
+    readyz,
     retry_document,
 )
 from tribunal.views import tribunal_case_detail, tribunal_dashboard
@@ -38,6 +39,7 @@ from tribunal.views import tribunal_case_detail, tribunal_dashboard
 urlpatterns = [
     path('', home, name='home'),
     path('healthz/', healthz, name='healthz'),
+    path('readyz/', readyz, name='readyz'),
     path('login/', auth_page, name='login'),
     path('logout/', auth_views.LogoutView.as_view(next_page='home'), name='logout'),
 

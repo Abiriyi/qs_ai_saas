@@ -3,6 +3,7 @@ from pathlib import Path
 from uuid import UUID
 
 from django.conf import settings
+from django.db import transaction
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
@@ -61,7 +62,7 @@ class DocumentUploadView(TenantAPIViewMixin, APIView):
             id=project_id,
         )
 
-        created_docs = []
+        # Validate the full batch before writing any files or queueing tasks.
         for uploaded_file in uploaded_files:
             if uploaded_file.size > max_upload_size:
                 return Response(
@@ -82,24 +83,31 @@ class DocumentUploadView(TenantAPIViewMixin, APIView):
                 )
             uploaded_file.seek(0)
 
-            doc = UploadedDocument.objects.create(
-                organization=project.organization,
-                project=project,
-                original_filename=uploaded_file.name,
-                file=uploaded_file,
-            )
+        created_docs = []
+        with transaction.atomic():
+            for uploaded_file in uploaded_files:
+                doc = UploadedDocument.objects.create(
+                    organization=project.organization,
+                    project=project,
+                    original_filename=uploaded_file.name,
+                    file=uploaded_file,
+                )
+                created_docs.append(doc)
 
-            process_document_task.delay(
-                str(doc.id),
-                org_id=str(doc.organization_id),
-            )
+            for doc in created_docs:
+                transaction.on_commit(
+                    lambda document=doc: process_document_task.delay(
+                        str(document.id),
+                        org_id=str(document.organization_id),
+                    )
+                )
 
-            created_docs.append(str(doc.id))
+        created_ids = [str(doc.id) for doc in created_docs]
 
         return Response(
             {
-                "document_ids": created_docs,
+                "document_ids": created_ids,
                 "status": "uploaded",
             },
             status=status.HTTP_202_ACCEPTED,
-        )    
+        )

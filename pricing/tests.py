@@ -20,7 +20,8 @@ class PricingIntegrationTests(SimpleTestCase):
         self.assertIsNotNone(rate)
         self.assertGreater(rate, 0)
 
-    def test_pipeline_returns_rate_with_confidence(self):
+    @patch("pricing.services.pricing_pipeline.get_rate_from_ai", return_value=None)
+    def test_pipeline_returns_rate_with_confidence(self, ai_rate):
         project = type("Project", (), {"organization": type("Org", (), {"id": "org-123"})()})()
         item = {
             "element": "Blockwork",
@@ -95,7 +96,8 @@ class BoQTotalAmountTests(TestCase):
         self.assertEqual(total, Decimal("900"))
         self.assertEqual(self.boq.total_amount, Decimal("900"))
 
-    def test_price_boq_sets_total_and_audits(self):
+    @patch("pricing.services.pricing_pipeline.get_rate_from_ai", return_value=None)
+    def test_price_boq_sets_total_and_audits(self, ai_rate):
         BoQItem.objects.create(
             organization=self.organization,
             section=self.section,

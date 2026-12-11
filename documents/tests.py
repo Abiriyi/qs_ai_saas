@@ -142,14 +142,15 @@ class DocumentUploadAPITest(TestCase):
 
     @patch("documents.api.views.process_document_task.delay")
     def test_upload_saves_file_and_queues_tenant_task(self, delay_task):
-        response = self.client.post(
-            "/api/documents/upload/",
-            {
-                "project_id": str(self.project.id),
-                "file": self.pdf_upload(),
-            },
-            format="multipart",
-        )
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(
+                "/api/documents/upload/",
+                {
+                    "project_id": str(self.project.id),
+                    "file": self.pdf_upload(),
+                },
+                format="multipart",
+            )
 
         self.assertEqual(response.status_code, 202)
         document = UploadedDocument._base_manager.get(
@@ -195,6 +196,23 @@ class DocumentUploadAPITest(TestCase):
         )
 
         self.assertEqual(response.status_code, 404)
+        delay_task.assert_not_called()
+
+    @patch("documents.api.views.process_document_task.delay")
+    def test_invalid_file_in_batch_does_not_save_or_queue_valid_preceding_file(self, delay_task):
+        response = self.client.post(
+            "/api/documents/upload/",
+            {
+                "project_id": str(self.project.id),
+                "file": [self.pdf_upload(), self.pdf_upload(name="notes.txt", content=b"not a PDF")],
+            },
+            format="multipart",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(
+            UploadedDocument._base_manager.filter(project=self.project).exists()
+        )
         delay_task.assert_not_called()
 
     @patch("documents.api.views.process_document_task.delay")

@@ -1,11 +1,11 @@
 # ai_pricing.py
 import os
 import re
-import pandas as pd
-from openai import OpenAI
 
-# Initialize OpenAI client (for premium users; will safely fail if no key)
-client = OpenAI(api_key=os.getenv("OPENAI_API_KEY", ""))
+import pandas as pd
+
+from qs_ai_project.ai_provider import get_ai_client_and_model
+
 
 def get_rate_from_ai(element, description, unit, location="local"):
     """
@@ -20,13 +20,17 @@ def get_rate_from_ai(element, description, unit, location="local"):
     Output ONLY the number without currency symbol or extra text.
     """
 
-    if not client.api_key:
-        print("⚠️ No OpenAI API key provided. Using rate library only.")
+    client, model = get_ai_client_and_model()
+    if client is None:
+        print(
+            "⚠️ No API key configured for the selected AI provider. "
+            "Using rate library only."
+        )
         return None
 
     try:
         response = client.chat.completions.create(
-            model="gpt-3.5-turbo",
+            model=model,
             messages=[
                 {"role": "system", "content": "You are a helpful QS assistant providing accurate construction unit rates."},
                 {"role": "user", "content": prompt}
@@ -129,4 +133,4 @@ if __name__ == "__main__":
 
 
 
-    
+

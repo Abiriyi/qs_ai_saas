@@ -8,6 +8,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from boq.api.serializers import BoQItemSerializer, BoQSectionSerializer, BoQSerializer
+from boq.api.permissions import CanManageBoQ
 from django.utils import timezone
 
 from boq.models import BoQ, BoQItem, BoQItemReviewStatus, BoQSection, BoQStatus
@@ -70,7 +71,7 @@ def filter_tenant_instances(model_cls, request, **kwargs):
 
 
 class BoQListView(TenantAPIViewMixin, APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, CanManageBoQ]
 
     def get(self, request):
         queryset = get_tenant_queryset(BoQ, request)
@@ -120,35 +121,31 @@ class BoQListView(TenantAPIViewMixin, APIView):
         except (TypeError, ValueError, AttributeError):
             return Response({"error": "project_id must be a valid UUID"}, status=status.HTTP_400_BAD_REQUEST)
 
+        if any(field in request.data for field in ("status", "total_amount", "is_frozen")):
+            return Response(
+                {"error": "status, total_amount, and is_frozen are controlled by the BoQ workflow."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         project = get_object_or_404(
             get_tenant_queryset(Project, request),
             id=project_id,
         )
 
-        status_value = str(request.data.get("status", BoQStatus.DRAFT)).lower()
-        if status_value not in {choice[0] for choice in BoQStatus.choices}:
-            return Response({"error": "status is invalid"}, status=status.HTTP_400_BAD_REQUEST)
-
-        total_amount_raw = request.data.get("total_amount", 0)
-        try:
-            total_amount = Decimal(str(total_amount_raw))
-        except InvalidOperation:
-            return Response({"error": "total_amount must be numeric"}, status=status.HTTP_400_BAD_REQUEST)
-
         boq = BoQ.objects.create(
             organization=request.user.organization,
             project=project,
             name=str(name).strip(),
-            status=status_value,
-            total_amount=total_amount,
-            is_frozen=bool(request.data.get("is_frozen", False)),
+            status=BoQStatus.DRAFT,
+            total_amount=Decimal("0"),
+            is_frozen=False,
         )
 
         return Response(BoQSerializer(boq).data, status=status.HTTP_201_CREATED)
 
 
 class BoQDetailView(TenantAPIViewMixin, APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, CanManageBoQ]
 
     def _get_boq(self, request, pk):
         queryset = get_tenant_queryset(BoQ, request)
@@ -180,9 +177,18 @@ class BoQDetailView(TenantAPIViewMixin, APIView):
 
 
     def patch(self, request, pk):
+        if any(field in request.data for field in ("status", "total_amount", "is_frozen")):
+            return Response(
+                {"error": "status, total_amount, and is_frozen are controlled by the BoQ workflow."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         boq = self._get_boq(request, pk)
         if boq is None:
             return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
+
+        if getattr(boq, "is_frozen", False):
+            return Response({"error": "Cannot edit frozen BoQ."}, status=status.HTTP_400_BAD_REQUEST)
 
         if "project_id" in request.data:
             project_id = request.data.get("project_id")
@@ -202,21 +208,6 @@ class BoQDetailView(TenantAPIViewMixin, APIView):
                 return Response({"error": "name is required"}, status=status.HTTP_400_BAD_REQUEST)
             boq.name = str(name).strip()
 
-        if "status" in request.data:
-            status_value = str(request.data.get("status")).lower()
-            if status_value not in {choice[0] for choice in BoQStatus.choices}:
-                return Response({"error": "status is invalid"}, status=status.HTTP_400_BAD_REQUEST)
-            boq.status = status_value
-
-        if "total_amount" in request.data:
-            try:
-                boq.total_amount = Decimal(str(request.data.get("total_amount")))
-            except InvalidOperation:
-                return Response({"error": "total_amount must be numeric"}, status=status.HTTP_400_BAD_REQUEST)
-
-        if "is_frozen" in request.data:
-            boq.is_frozen = bool(request.data.get("is_frozen"))
-
         boq.save()
         return Response(BoQSerializer(boq).data)
 
@@ -228,12 +219,15 @@ class BoQDetailView(TenantAPIViewMixin, APIView):
         if boq is None:
             return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
 
+        if getattr(boq, "is_frozen", False):
+            return Response({"error": "Cannot delete frozen BoQ."}, status=status.HTTP_400_BAD_REQUEST)
+
         boq.soft_delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class FinishSafeBoQView(TenantAPIViewMixin, APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, CanManageBoQ]
     throttle_classes = [BoQGenerateThrottle]
 
     def post(self, request):
@@ -284,7 +278,7 @@ class FinishSafeBoQView(TenantAPIViewMixin, APIView):
 
 
 class BoQSectionListView(TenantAPIViewMixin, APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, CanManageBoQ]
 
     def get(self, request, boq_id):
         boq = get_tenant_instance(BoQ, request, id=boq_id)
@@ -321,7 +315,7 @@ class BoQSectionListView(TenantAPIViewMixin, APIView):
 
 
 class BoQSectionDetailView(TenantAPIViewMixin, APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, CanManageBoQ]
 
     def get(self, request, boq_id, section_id):
         boq = get_tenant_instance(BoQ, request, id=boq_id)
@@ -378,7 +372,7 @@ class BoQSectionDetailView(TenantAPIViewMixin, APIView):
 
 
 class BoQItemListView(TenantAPIViewMixin, APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, CanManageBoQ]
 
     def get(self, request, boq_id, section_id):
         boq = get_tenant_instance(BoQ, request, id=boq_id)
@@ -433,7 +427,7 @@ class BoQItemListView(TenantAPIViewMixin, APIView):
 
 
 class BoQItemDetailView(TenantAPIViewMixin, APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, CanManageBoQ]
 
     def get(self, request, boq_id, section_id, item_id):
         boq = get_tenant_instance(BoQ, request, id=boq_id)
@@ -456,6 +450,12 @@ class BoQItemDetailView(TenantAPIViewMixin, APIView):
 
         if getattr(boq, "is_frozen", False):
             return Response({"error": "Cannot edit frozen BoQ."}, status=status.HTTP_400_BAD_REQUEST)
+
+        if "review_status" in request.data:
+            return Response(
+                {"error": "review_status must be changed through the review decision endpoint."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
         section = get_tenant_instance(BoQSection, request, boq_id=boq.id, id=section_id)
         if section is None:
@@ -491,9 +491,6 @@ class BoQItemDetailView(TenantAPIViewMixin, APIView):
                 item.confidence_score = float(request.data.get("confidence_score"))
             except (TypeError, ValueError):
                 return Response({"error": "confidence_score must be numeric"}, status=status.HTTP_400_BAD_REQUEST)
-
-        if "review_status" in request.data:
-            item.review_status = str(request.data.get("review_status")).lower()
 
         if is_edit:
             item.last_edited_by = request.user
@@ -540,7 +537,7 @@ class BoQItemDetailView(TenantAPIViewMixin, APIView):
 
 
 class BoQReviewDecisionView(TenantAPIViewMixin, APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, CanManageBoQ]
 
     def post(self, request, boq_id):
         action = str(request.data.get("action", "")).lower()
@@ -582,7 +579,7 @@ class BoQReviewDecisionView(TenantAPIViewMixin, APIView):
 
 
 class BoQItemReviewDecisionView(TenantAPIViewMixin, APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, CanManageBoQ]
 
     def post(self, request, boq_id, section_id, item_id):
         action = str(request.data.get("action", "")).lower()
@@ -634,7 +631,7 @@ class BoQPriceView(TenantAPIViewMixin, APIView):
     refresh ``BoQ.total_amount``.
     """
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, CanManageBoQ]
     throttle_classes = [BoQPriceThrottle]
 
     def post(self, request, boq_id):

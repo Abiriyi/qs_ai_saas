@@ -1,10 +1,13 @@
 from pathlib import Path
+from uuid import uuid4
 
 from django.conf import settings
 from django.core.files.storage import default_storage
 from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
+from django.core.cache import cache
+from django.db import connections
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 
@@ -30,13 +33,38 @@ from projects.models import Project
 
 def healthz(request):
     """
-    Liveness/readiness probe for the load balancer / Fly.io health checks.
+    Dependency-free liveness probe for the load balancer / Fly.io.
 
     Kept intentionally dependency-free: it never touches the database, cache,
     or object storage, so it reflects whether the web process is serving
-    requests rather than the health of any downstream service.
+    requests. ``readyz`` reports database and cache availability separately.
     """
     return JsonResponse({"status": "ok"})
+
+
+def readyz(request):
+    """Report whether critical web dependencies can accept application work."""
+    checks = {"database": False, "cache": False}
+
+    try:
+        with connections["default"].cursor() as cursor:
+            cursor.execute("SELECT 1")
+            checks["database"] = cursor.fetchone()[0] == 1
+    except Exception:
+        pass
+
+    try:
+        cache_key = f"readiness-probe:{uuid4().hex}"
+        cache.set(cache_key, "ok", timeout=5)
+        checks["cache"] = cache.get(cache_key) == "ok"
+    except Exception:
+        pass
+
+    ready = all(checks.values())
+    return JsonResponse(
+        {"status": "ok" if ready else "unavailable", "checks": checks},
+        status=200 if ready else 503,
+    )
 
 
 def home(request):
