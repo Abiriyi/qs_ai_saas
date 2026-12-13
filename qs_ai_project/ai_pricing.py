@@ -1,15 +1,19 @@
 # ai_pricing.py
 import os
 import re
+import logging
 
 import pandas as pd
 
 from qs_ai_project.ai_provider import get_ai_client_and_model
 
+logger = logging.getLogger(__name__)
+
 
 def get_rate_from_ai(element, description, unit, location="local"):
     """
-    Query GPT to suggest a unit rate for a BoQ item (if API key is available).
+    Query the configured AI provider for a unit rate. Fail rather than using
+    a local rate library when AI pricing is unavailable.
     """
     prompt = f"""
     You are a professional Quantity Surveyor familiar with {location} construction market rates.
@@ -22,11 +26,10 @@ def get_rate_from_ai(element, description, unit, location="local"):
 
     client, model = get_ai_client_and_model()
     if client is None:
-        print(
-            "⚠️ No API key configured for the selected AI provider. "
-            "Using rate library only."
+        raise RuntimeError(
+            "No API key configured for the selected AI provider; "
+            "AI pricing cannot continue."
         )
-        return None
 
     try:
         response = client.chat.completions.create(
@@ -37,12 +40,22 @@ def get_rate_from_ai(element, description, unit, location="local"):
             ],
             temperature=0.2
         )
-        rate_str = response.choices[0].message.content.strip()
-        rate_str = re.sub(r"[^\d.]", "", rate_str)
-        return float(rate_str) if rate_str else None
-    except Exception as e:
-        print(f"AI pricing error: {e}")
-        return None
+        rate_str = (response.choices[0].message.content or "").strip()
+    except Exception:
+        logger.exception("AI unit-rate request failed")
+        raise
+
+    match = re.fullmatch(
+        r"(?:₦\s*)?(\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?",
+        rate_str,
+    )
+    if not match:
+        raise ValueError(f"AI returned an invalid unit rate: {rate_str!r}")
+
+    rate = float(rate_str.replace("₦", "").replace(",", "").strip())
+    if rate <= 0:
+        raise ValueError(f"AI returned a non-positive unit rate: {rate_str!r}")
+    return rate
 
 
 # Cache to avoid reloading repeatedly

@@ -7,13 +7,13 @@ Historically the AI generator wrote a ``rate`` straight onto every
 was left at its default of ``0`` so the pricing-review screen always showed
 ``£0.00``. This service closes both gaps:
 
-* it re-prices every item through :class:`PricingPipeline` (org rate library →
-  AI pricing → CSV rate library backup), and
+* it re-prices every item through :class:`PricingPipeline` using AI only, and
 * it recalculates ``BoQ.total_amount`` as the sum of item amounts.
 """
 
 import logging
 from decimal import Decimal
+from django.db import transaction
 
 from audit.services import AuditService
 from boq.models import BoQ, BoQItem, BoQSection
@@ -23,7 +23,7 @@ logger = logging.getLogger(__name__)
 
 
 class BoQPricingService:
-    """Applies org/AI pricing to a BoQ and keeps ``total_amount`` in sync."""
+    """Applies AI-only pricing to a BoQ and keeps ``total_amount`` in sync."""
 
     @classmethod
     def recalculate_total(cls, boq: BoQ) -> Decimal:
@@ -60,8 +60,7 @@ class BoQPricingService:
         """
         pipeline = PricingPipeline(boq.project)
 
-        sources: dict[str, int] = {}
-        item_count = 0
+        priced_items = []
 
         for section in BoQSection._base_manager.filter(
             boq=boq, deleted_at__isnull=True
@@ -77,33 +76,35 @@ class BoQPricingService:
                         "unit": item.unit,
                     }
                 )
+                priced_items.append((item, result))
 
-                rate = result.get("rate")
-                source = result.get("source", "unknown")
-                confidence = result.get("confidence")
+        # Resolve every rate before writing any of them. If an AI request fails,
+        # the existing BoQ and total remain untouched instead of being partly
+        # repriced.
+        with transaction.atomic():
+            for item, result in priced_items:
+                item.rate = Decimal(str(result["rate"]))
+                item.confidence_score = float(result["confidence"])
+                item.rate_source = "ai_generated"
+                item.is_fallback = False
+                item.save(
+                    update_fields=[
+                        "rate",
+                        "confidence_score",
+                        "rate_source",
+                        "is_fallback",
+                        "amount",
+                        "updated_at",
+                    ]
+                )
 
-                # An "unmatched" result returns rate=None and confidence=None,
-                # so both fields below are skipped and the item's existing
-                # generation-time rate/confidence are preserved. It is still
-                # counted under sources["unmatched"] and surfaced as
-                # needs_review so a QS knows which lines lack a library rate.
-                update_fields = []
-                if rate is not None:
-                    item.rate = Decimal(str(rate))
-                    update_fields.append("rate")
-                if confidence is not None:
-                    item.confidence_score = float(confidence)
-                    update_fields.append("confidence_score")
+            total = cls.recalculate_total(boq)
 
-                if update_fields:
-                    # BoQItem.save() recomputes ``amount = quantity * rate``.
-                    item.save(update_fields=update_fields + ["amount", "updated_at"])
-
-                sources[source] = sources.get(source, 0) + 1
-                item_count += 1
-
-        total = cls.recalculate_total(boq)
-        needs_review = sources.get("unmatched", 0)
+        sources = {"ai_generated": len(priced_items)}
+        item_count = len(priced_items)
+        needs_review = sum(
+            bool(result.get("needs_review")) for _item, result in priced_items
+        )
 
         AuditService.pricing(
             "boq_priced",

@@ -1,6 +1,4 @@
 # boq/services/generation_service.py
-from django.conf import settings
-
 import time
 
 from dataclasses import dataclass
@@ -51,9 +49,6 @@ class GenerationResult:
 
     ai_tokens: int | None = None
 
-    is_fallback: bool = False
-
-
 class BoQGenerationService:
 
     """
@@ -86,22 +81,7 @@ class BoQGenerationService:
         generator = BoQAIGenerator()
 
         raw_json = generator.generate(text)
-
-        is_fallback = raw_json.get("_generation_method") == "fallback_template"
-
-        if is_fallback:
-            logger.warning(
-                "Using fallback template BoQ (reason: %s). "
-                "AI generation was unavailable.",
-                raw_json.get("_fallback_reason", "unknown"),
-            )
-        else:
-            logger.info(
-                "AI generation completed successfully."
-            )
-
-        # Strip internal metadata fields before schema validation.
-        validated_data = {k: v for k, v in raw_json.items() if not k.startswith("_")}
+        logger.info("AI BoQ generation completed with model %s.", generator.model)
 
         #
         # STEP 2
@@ -110,7 +90,7 @@ class BoQGenerationService:
 
         validated_schema = (
             PydanticValidator.validate(
-                validated_data
+                raw_json
             )
         )
 
@@ -148,37 +128,20 @@ class BoQGenerationService:
             )
 
         #
-        # Continue processing even if there are business errors.
-        # The QS will review these before approval.
-        #
-
         if not validation_report.valid:
-            logger.warning(
-                "Draft BoQ contains business validation errors and requires QS review."
+            raise ValueError(
+                "AI-generated BoQ failed business validation: "
+                + "; ".join(validation_report.errors)
             )
 
         # STEP 4
         # Confidence Assessment
         #
 
-        if is_fallback:
-            # Fallback BoQs use low confidence — the QS must review.
-            confidence_report = ConfidenceResult(
-                overall_score=30.0,
-                ai_score=30.0,
-                business_score=30.0,
-                description_score=30.0,
-                quantity_score=30.0,
-                unit_score=30.0,
-                recommendations=["Fallback template — AI generation unavailable. Manual QS review required."],
-            )
-        else:
-            confidence_report = (
-                ConfidenceService.assess(
-                    validated_schema,
-                    validation_report,
-                )
-            )
+        confidence_report = ConfidenceService.assess(
+            validated_schema,
+            validation_report,
+        )
 
         logger.info(
             "Confidence %.2f%%",
@@ -195,14 +158,12 @@ class BoQGenerationService:
             project=project,
             user=user,
             confidence_score=confidence_report.overall_score,
-            ai_model="fallback_template" if is_fallback else settings.OPENAI_MODEL,
+            ai_model=generator.model,
             generation_time=None,
             validation_summary={
                 "valid": validation_report.valid,
                 "errors": list(validation_report.errors),
                 "warnings": list(validation_report.warnings),
-                "is_fallback": is_fallback,
-                "fallback_reason": raw_json.get("_fallback_reason", "") if is_fallback else "",
             },
         )
 
@@ -229,9 +190,8 @@ class BoQGenerationService:
             validation_report=validation_report,
             confidence_report=confidence_report,
             processing_time=processing_time,
-            ai_model="fallback_template" if is_fallback else settings.OPENAI_MODEL,
+            ai_model=generator.model,
             ai_tokens=None,
-            is_fallback=is_fallback,
         )
 
     @classmethod
@@ -265,12 +225,6 @@ class BoQGenerationService:
             "confidence_score": result.confidence_report.overall_score,
             "errors": list(result.validation_report.errors),
             "warnings": list(result.validation_report.warnings),
-            "is_fallback": getattr(result, "is_fallback", False),
-            "fallback_reason": (
-                result.raw_ai_json.get("_fallback_reason", "")
-                if getattr(result, "is_fallback", False)
-                else ""
-            ),
         }
 
         logger.info(
@@ -283,4 +237,4 @@ class BoQGenerationService:
 
         return safe_result
 
-        
+

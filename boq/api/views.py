@@ -627,8 +627,7 @@ class BoQItemReviewDecisionView(TenantAPIViewMixin, APIView):
 
 class BoQPriceView(TenantAPIViewMixin, APIView):
     """
-    Re-price a BoQ's line items through the org rate library / AI fallback and
-    refresh ``BoQ.total_amount``.
+    Re-price a BoQ's line items with AI and refresh ``BoQ.total_amount``.
     """
 
     permission_classes = [IsAuthenticated, CanManageBoQ]

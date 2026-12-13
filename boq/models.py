@@ -233,12 +233,10 @@ class BoQItem(BaseTenantModel):
 
     is_ai_generated = models.BooleanField(default=True)
 
-    # Indicates the item's values came from a default/fallback source rather
-    # than from document extraction, so a QS knows to review and replace them.
+    # Legacy marker retained for records created by the previous fallback flow.
     is_fallback = models.BooleanField(default=False)
 
-    # Source of the rate when not AI-extracted: rate_library_csv or
-    # measurement_context_yaml. Null when the rate came from extraction.
+    # Records the origin of a generated or repriced rate.
     rate_source = models.CharField(
         max_length=30,
         null=True,

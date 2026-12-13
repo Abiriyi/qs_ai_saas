@@ -51,8 +51,8 @@ def build_boq_from_engine(
                 quantity=Decimal(str(item["quantity"])),
                 rate=Decimal(str(item["rate"])),
                 confidence_score=item.get("confidence", 0),
-                is_fallback=bool(item.get("is_fallback", False)),
-                rate_source=item.get("rate_source"),
+                is_fallback=False,
+                rate_source="ai_generated",
                 organization=project.organization,
             )
             # BoQItem.save() has already computed ``amount = quantity * rate``.

@@ -5,145 +5,9 @@ import logging
 
 from django.conf import settings
 
-from qs_ai_project.context_loader import (
-    get_default_boq_items,
-    get_default_confidence,
-    get_currency_symbol,
-    get_currency_code,
-    get_default_locations,
-    get_default_location,
-    get_rate_from_library_with_fallback,
-)
-
 from qs_ai_project.ai_provider import get_ai_client_and_model
 
 logger = logging.getLogger(__name__)
-
-
-def _build_default_lookup(default_items):
-    """Build a lookup dict keyed by item_no from default boq items."""
-    lookup = {}
-    for section in default_items:
-        for item in section.get("items", []):
-            lookup[item["item_no"]] = item
-    return lookup
-
-
-def _iter_context_items(node, context=()):
-    """Yield YAML line items together with their work-section descriptions."""
-    if isinstance(node, list):
-        for child in node:
-            yield from _iter_context_items(child, context)
-        return
-
-    if not isinstance(node, dict):
-        return
-
-    label = node.get("name") or node.get("text")
-    item_context = context
-    if label:
-        label = str(label).strip()
-        if label and (not context or context[-1] != label):
-            item_context = (*context, label)
-
-    if "item_no" in node:
-        yield node, item_context
-        return
-
-    for key in ("work_sections", "preambles", "sub_preambles", "items"):
-        yield from _iter_context_items(node.get(key, []), item_context)
-
-
-def _apply_defaults(data, default_lookup):
-    """
-    Replace any AI-generated items with quantity <= 0 or rate <= 0
-    with values from the default measurement context.
-
-    Items that receive any defaulted value are flagged ``is_fallback``
-    so a QS knows to review and replace them with document-extracted values.
-    """
-    if not default_lookup:
-        return data
-
-    for section in data.get("sections", []):
-        for item in section.get("items", []):
-            item_no = item.get("item_no", "")
-            default_item = default_lookup.get(item_no)
-
-            if default_item is None:
-                continue
-
-            item_received_default = False
-
-            # Fix quantity if zero or missing
-            try:
-                qty = float(item.get("quantity", 0) or 0)
-            except (TypeError, ValueError):
-                qty = 0
-            if qty <= 0:
-                default_qty = float(default_item.get("quantity", 0) or 0)
-                item["quantity"] = default_qty if default_qty > 0 else 1.0
-                item_received_default = True
-                logger.info(
-                    f"Fallback: item {item_no} quantity set to default {item['quantity']}"
-                )
-
-            # Fix rate if zero or missing - try rate library first, then YAML default
-            try:
-                rate = float(item.get("rate", 0) or 0)
-            except (TypeError, ValueError):
-                rate = 0
-            if rate <= 0:
-                item_received_default = True
-                # Try rate library with element from item number prefix
-                element_prefix = item_no.split(".")[0] if item_no else ""
-                location = get_default_location()
-                lib_rate = get_rate_from_library_with_fallback(
-                    element=element_prefix,
-                    unit=item.get("unit", ""),
-                    location=location,
-                    description=item.get("description", ""),
-                )
-                if lib_rate is not None and lib_rate > 0:
-                    item["rate"] = lib_rate
-                    item["rate_source"] = "rate_library_csv"
-                    logger.info(
-                        f"Fallback: item {item_no} rate set from library to ₦{item['rate']:,.2f}"
-                    )
-                else:
-                    item["rate"] = default_item.get("rate", 0)
-                    item["rate_source"] = "measurement_context_yaml"
-                    logger.info(
-                        f"Fallback: item {item_no} rate set to YAML default ₦{item['rate']:,.2f}"
-                    )
-
-            # Fix description if empty or looks like a room name
-            desc = (item.get("description") or "").strip()
-            room_keywords = ["living room", "kitchen", "bedroom", "bathroom",
-                             "dining", "passage", "foyer", "store", "entrance"]
-            if not desc or any(rk in desc.lower() for rk in room_keywords):
-                item["description"] = default_item.get("description", item.get("description", ""))
-                item_received_default = True
-                logger.info(
-                    f"Fallback: item {item_no} description set to default"
-                )
-
-            # Fix confidence if zero or missing
-            try:
-                conf = float(item.get("confidence", 0) or 0)
-            except (TypeError, ValueError):
-                conf = 0
-            if conf <= 0:
-                item["confidence"] = default_item.get(
-                    "confidence", get_default_confidence()
-                )
-                item_received_default = True
-
-            # Flag any item that received a defaulted value as fallback.
-            if item_received_default:
-                item["is_fallback"] = True
-
-    return data
 
 
 class BoQAIGenerator:
@@ -163,20 +27,7 @@ class BoQAIGenerator:
                 "Groq key, or provide OPENAI_API_KEY."
             )
 
-        # Load default measurement context for fallback
-        self.default_lookup = _build_default_lookup(get_default_boq_items())
-        self.currency_symbol = get_currency_symbol()
-        self.currency_code = get_currency_code()
-        self.default_locations = get_default_locations()
-        self.default_location = get_default_location()
-        if self.default_lookup:
-            logger.info(
-                f"Loaded {len(self.default_lookup)} default BoQ items for fallback"
-            )
-        logger.info(
-            f"Currency: {self.currency_symbol} ({self.currency_code}), "
-            f"Default location: {self.default_location}"
-        )
+        logger.info("Generating BoQ with AI model %s", self.model)
 
     def generate(self, text: str):
 
@@ -232,7 +83,9 @@ ITEM RULES:
 - Instead write trade descriptions with specifications (e.g., "Floor screeding 50mm thick - Living Room", "Wall tiles 400x400mm - Kitchen", "Concrete strip footing 450x300mm, mix 1:2:4")
 - Include material specifications where relevant: concrete mix ratios, excavation depth, blockwork thickness, plastering coats, paint coats, etc.
 - All rates must be in Nigerian Naira (₦). Use realistic Nigerian market rates.
-- Default locations: Kaduna, Abuja, Kano, Lagos, Port-Harcourt
+- Price every item using your construction cost knowledge for Nigeria.
+- Do not use or claim any template, default, CSV, rate-library, or fallback values.
+- Do not include fields other than those in the schema.
 
 EXTRACTION RULES:
 - Extract REAL quantities and rates from the document text. Do NOT use zeros.
@@ -245,8 +98,6 @@ EXTRACTION RULES:
 
         try:
 
-            # Use chat.completions (supported by both OpenAI and Groq).
-            # Groq does not support the newer /responses endpoint.
             response = self.client.chat.completions.create(
                 model=self.model,
                 messages=[
@@ -262,128 +113,30 @@ EXTRACTION RULES:
             )
 
             content = response.choices[0].message.content
-            logger.info("AI response:")
-            logger.info(content)
-
         except Exception as exc:
+            logger.exception("AI BoQ generation failed")
+            raise RuntimeError(f"AI BoQ generation failed: {exc}") from exc
 
-            # AI completely failed (rate limit, API error, network, etc.).
-            # Fall back to a template BoQ built from measurement_context.yaml
-            # with rates from rate_library.csv so the user is not left with
-            # a failed document.
-            logger.warning(
-                "AI generation failed: %s. Falling back to template BoQ.",
-                exc,
-            )
-            return self._build_fallback_boq(str(exc))
+        if not content:
+            raise ValueError("AI returned an empty BoQ response.")
 
         try:
-
             data = json.loads(content)
+        except (json.JSONDecodeError, TypeError) as exc:
+            raise ValueError(f"AI returned invalid BoQ JSON: {exc}") from exc
 
-        except json.JSONDecodeError as exc:
+        if not isinstance(data, dict) or not isinstance(data.get("sections"), list):
+            raise ValueError("AI response must contain a sections list.")
 
-            # AI returned invalid JSON — fall back to template BoQ rather than
-            # failing the whole document.
-            logger.warning(
-                "AI returned invalid JSON: %s. Falling back to template BoQ.",
-                exc,
-            )
-            return self._build_fallback_boq("AI returned invalid JSON")
+        # These are internal legacy metadata fields, not AI pricing inputs.
+        # Ignore model-generated claims about whether values came from a
+        # fallback; rates and quantities must come from the AI response itself.
+        for section in data["sections"]:
+            if not isinstance(section, dict):
+                continue
+            for item in section.get("items", []):
+                if isinstance(item, dict):
+                    item.pop("is_fallback", None)
+                    item.pop("rate_source", None)
 
-        if "sections" not in data:
-
-            logger.warning(
-                "AI response missing 'sections'. Falling back to template BoQ."
-            )
-            return self._build_fallback_boq("AI response missing 'sections'")
-
-        # Apply fallback defaults for any items with zero/missing values
-        data = _apply_defaults(data, self.default_lookup)
-        data["_generation_method"] = "ai"
-
-        return data
-
-    def _build_fallback_boq(self, reason: str) -> dict:
-        """
-        Build a fallback BoQ from measurement_context.yaml default items when
-        AI generation completely fails. Rates are resolved from rate_library.csv
-        (via get_rate_from_library_with_fallback) with YAML defaults as last
-        resort. All items are marked as fallback with low confidence so a QS
-        knows to review and replace them with document-extracted values.
-
-        Returns a dict in the same shape as AI output plus a
-        ``_generation_method`` / ``_fallback_reason`` marker.
-        """
-        data: dict = {
-            "sections": [],
-            "_generation_method": "fallback_template",
-            "_fallback_reason": reason,
-        }
-
-        for section_data in get_default_boq_items():
-            section_items = []
-            section_code = str(section_data.get("section", "")).split(".", 1)[0].strip()
-
-            for item_index, (item_data, item_context) in enumerate(
-                _iter_context_items(section_data),
-                start=1,
-            ):
-                # The source's single-letter item labels repeat in different
-                # work sections. Use a stable section sequence for unique BoQ
-                # item numbers and keep the full hierarchy in the description.
-                item_no = f"{section_code}.{item_index}"
-                unit = item_data.get("unit") or "item"
-                description_parts = [
-                    *item_context,
-                    str(item_data.get("description", "")).strip(),
-                ]
-                description = " — ".join(
-                    part for part in description_parts if part
-                )
-                element = item_context[0] if item_context else section_code
-
-                # Resolve rate: rate_library.csv first, then YAML default.
-                lib_rate = get_rate_from_library_with_fallback(
-                    element=element,
-                    unit=unit,
-                    location=self.default_location,
-                    description=description,
-                )
-                if lib_rate is not None and lib_rate > 0:
-                    rate = float(lib_rate)
-                    rate_source = "rate_library_csv"
-                else:
-                    rate = float(item_data.get("rate", 0) or 0)
-                    rate_source = "measurement_context_yaml"
-
-                quantity = float(item_data.get("quantity", 0) or 0)
-                if quantity <= 0:
-                    quantity = 1.0  # Fallback items need a nonzero quantity.
-
-                section_items.append(
-                    {
-                        "item_no": item_no,
-                        "description": description,
-                        "unit": unit,
-                        "quantity": quantity,
-                        "rate": rate,
-                        "confidence": 0.3,  # Low confidence — template, not extracted.
-                        "is_fallback": True,
-                        "rate_source": rate_source,
-                    }
-                )
-
-            data["sections"].append(
-                {
-                    "name": section_data.get("section", "Unknown"),
-                    "items": section_items,
-                }
-            )
-
-        logger.info(
-            "Built fallback BoQ with %d section(s) from measurement_context.yaml (reason: %s)",
-            len(data["sections"]),
-            reason,
-        )
         return data

@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field, ConfigDict
-from typing import List, Literal
+from typing import List
 
 
 class BoQItemSchema(BaseModel):
@@ -23,26 +23,14 @@ class BoQItemSchema(BaseModel):
         max_length=20,
     )
 
-    quantity: float = Field(
-        ge=0,
-    )
+    quantity: float = Field(gt=0)
 
-    rate: float = Field(
-        ge=0,
-    )
+    rate: float = Field(gt=0)
 
     confidence: float = Field(
         ge=0,
         le=1,
     )
-
-    is_fallback: bool = False
-
-    rate_source: Literal[
-        "rate_library_csv",
-        "measurement_context_yaml",
-    ] | None = None
-
 
 class BoQSectionSchema(BaseModel):
     """
@@ -55,7 +43,7 @@ class BoQSectionSchema(BaseModel):
         min_length=1,
     )
 
-    items: List[BoQItemSchema]
+    items: List[BoQItemSchema] = Field(min_length=1)
 
 
 class BoQSchema(BaseModel):
@@ -65,4 +53,4 @@ class BoQSchema(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    sections: List[BoQSectionSchema]
+    sections: List[BoQSectionSchema] = Field(min_length=1)
