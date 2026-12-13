@@ -29,6 +29,31 @@ def _build_default_lookup(default_items):
     return lookup
 
 
+def _iter_context_items(node, context=()):
+    """Yield YAML line items together with their work-section descriptions."""
+    if isinstance(node, list):
+        for child in node:
+            yield from _iter_context_items(child, context)
+        return
+
+    if not isinstance(node, dict):
+        return
+
+    label = node.get("name") or node.get("text")
+    item_context = context
+    if label:
+        label = str(label).strip()
+        if label and (not context or context[-1] != label):
+            item_context = (*context, label)
+
+    if "item_no" in node:
+        yield node, item_context
+        return
+
+    for key in ("work_sections", "preambles", "sub_preambles", "items"):
+        yield from _iter_context_items(node.get(key, []), item_context)
+
+
 def _apply_defaults(data, default_lookup):
     """
     Replace any AI-generated items with quantity <= 0 or rate <= 0
@@ -298,17 +323,32 @@ EXTRACTION RULES:
 
         for section_data in get_default_boq_items():
             section_items = []
-            for item_data in section_data.get("items", []):
-                item_no = item_data.get("item_no", "")
-                element_prefix = item_no.split(".")[0] if item_no else ""
-                unit = item_data.get("unit", "item")
+            section_code = str(section_data.get("section", "")).split(".", 1)[0].strip()
+
+            for item_index, (item_data, item_context) in enumerate(
+                _iter_context_items(section_data),
+                start=1,
+            ):
+                # The source's single-letter item labels repeat in different
+                # work sections. Use a stable section sequence for unique BoQ
+                # item numbers and keep the full hierarchy in the description.
+                item_no = f"{section_code}.{item_index}"
+                unit = item_data.get("unit") or "item"
+                description_parts = [
+                    *item_context,
+                    str(item_data.get("description", "")).strip(),
+                ]
+                description = " — ".join(
+                    part for part in description_parts if part
+                )
+                element = item_context[0] if item_context else section_code
 
                 # Resolve rate: rate_library.csv first, then YAML default.
                 lib_rate = get_rate_from_library_with_fallback(
-                    element=element_prefix,
+                    element=element,
                     unit=unit,
                     location=self.default_location,
-                    description=item_data.get("description", ""),
+                    description=description,
                 )
                 if lib_rate is not None and lib_rate > 0:
                     rate = float(lib_rate)
@@ -324,7 +364,7 @@ EXTRACTION RULES:
                 section_items.append(
                     {
                         "item_no": item_no,
-                        "description": item_data.get("description", ""),
+                        "description": description,
                         "unit": unit,
                         "quantity": quantity,
                         "rate": rate,
