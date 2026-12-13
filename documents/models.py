@@ -1,5 +1,6 @@
 # documents/models.py
 
+import os
 import uuid
 from django.db import models
 from django.db.models.signals import post_delete
@@ -9,6 +10,34 @@ from django.core.files.storage import default_storage
 from core.models import BaseTenantModel
 from documents.enums import DocumentStatus
 from projects.models import Project
+
+
+def delete_project_uploads(project_id):
+    """Delete every stored file under a project's upload directory.
+
+    Deleting document records removes files referenced by their FileFields,
+    but older uploads may have been left without a database record. Sweep the
+    project directory as well so those files are removed with the project.
+    """
+    directory = f"uploads/projects/{project_id}"
+    _delete_upload_directory(directory)
+
+
+def _delete_upload_directory(directory):
+    try:
+        subdirs, files = default_storage.listdir(directory)
+    except (FileNotFoundError, NotADirectoryError):
+        return
+    for filename in files:
+        default_storage.delete(f"{directory}/{filename}")
+    for subdir in subdirs:
+        _delete_upload_directory(f"{directory}/{subdir}")
+    try:
+        path = default_storage.path(directory)
+        if os.path.isdir(path) and not os.listdir(path):
+            os.rmdir(path)
+    except (NotImplementedError, OSError):
+        pass
 
 
 def project_upload_path(instance, filename):

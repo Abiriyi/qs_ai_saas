@@ -2,7 +2,6 @@ from pathlib import Path
 from uuid import uuid4
 
 from django.conf import settings
-from django.core.files.storage import default_storage
 from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
@@ -26,7 +25,7 @@ from core.ratelimit import (
     get_client_ip,
 )
 from documents.enums import DocumentStatus
-from documents.models import UploadedDocument
+from documents.models import UploadedDocument, delete_project_uploads
 from documents.tasks import process_document_task
 from projects.models import Project
 
@@ -484,12 +483,8 @@ def delete_project(request, pk):
 
     project_name = project.name
 
-    # Delete the actual PDF files from storage before the project cascade
-    # delete removes the document records. This ensures no orphaned files
-    # remain in the media directory.
-    for document in project.documents.all():
-        if document.file and default_storage.exists(document.file.name):
-            default_storage.delete(document.file.name)
+    # Remove all project files, including leftovers without a document row.
+    delete_project_uploads(project.pk)
 
     project.delete()  # CASCADE deletes related documents and BoQs
     messages.success(request, f"Project '{project_name}' has been deleted.")
