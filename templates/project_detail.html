@@ -122,7 +122,7 @@
                       <br/><small class="error-text">{{ document.processing_error|truncatechars:120 }}</small>
                     {% endif %}
                   </div>
-                  <span class="status-badge {{ document.badge_class }}">{{ document.status|title }}</span>
+                  <span class="status-badge {{ document.badge_class }}" data-document-status="{{ document.status }}">{{ document.status|title }}</span>
                   {% if document.can_retry %}
                     <form method="post" action="{% url 'retry_document' project.id document.id %}" style="display: inline;" onsubmit="return confirm('Re-queue {{ document.original_filename }} for processing?');">
                       {% csrf_token %}
@@ -167,4 +167,26 @@
     </div>
   </div>
 </section>
+{% endblock %}
+
+{% block extra_scripts %}
+  {{ block.super }}
+  <script>
+    (() => {
+      const activeStatuses = new Set([
+        "pending",
+        "processing",
+        "extracting",
+        "structuring",
+        "pricing",
+      ]);
+      const hasActiveDocuments = Array.from(
+        document.querySelectorAll("[data-document-status]")
+      ).some((badge) => activeStatuses.has(badge.dataset.documentStatus));
+
+      if (hasActiveDocuments) {
+        window.setTimeout(() => window.location.reload(), 5000);
+      }
+    })();
+  </script>
 {% endblock %}
