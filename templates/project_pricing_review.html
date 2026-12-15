@@ -84,8 +84,10 @@
                         <td>₦{{ item.rate }}</td>
                         <td>₦{{ item.amount }}</td>
                         <td>
-                          <span class="confidence-{{ item.confidence_score|floatformat:0 }}">
-                            {{ item.confidence_score|floatformat:0 }}%
+                          {% widthratio item.confidence_score 1 100 as item_confidence_percent %}
+                          {% widthratio item.confidence_score 1 10 as item_confidence_decile %}
+                          <span class="confidence-{{ item_confidence_decile }}">
+                            {{ item_confidence_percent }}%
                           </span>
                         </td>
                         <td>
@@ -131,7 +133,7 @@
 
         <div class="mini-card">
           <p class="muted-label">AI confidence</p>
-          <strong>{% if boq %}{{ boq.ai_confidence_score|floatformat:2 }}{% else %}0.00{% endif %}</strong>
+          <strong>{% if boq %}{{ boq.ai_confidence_score|floatformat:2 }}{% else %}0.00{% endif %}%</strong>
           <span>Machine confidence score</span>
         </div>
 

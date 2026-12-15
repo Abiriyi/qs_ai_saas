@@ -110,15 +110,28 @@ EXTRACTION RULES:
                         "content": text,
                     },
                 ],
+                # Groq's default completion budget can truncate a larger BoQ
+                # while still returning HTTP 200. JSON mode also prevents
+                # markdown or explanatory text around the payload.
+                response_format={"type": "json_object"},
+                max_completion_tokens=8192,
             )
 
             content = response.choices[0].message.content
+            finish_reason = response.choices[0].finish_reason
         except Exception as exc:
             logger.exception("AI BoQ generation failed")
             raise RuntimeError(f"AI BoQ generation failed: {exc}") from exc
 
         if not content:
             raise ValueError("AI returned an empty BoQ response.")
+
+        if finish_reason == "length":
+            raise ValueError(
+                "AI BoQ response was truncated at the completion token limit. "
+                "Reduce the source document size or increase the configured "
+                "completion budget."
+            )
 
         try:
             data = json.loads(content)
