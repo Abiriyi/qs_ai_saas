@@ -131,7 +131,9 @@ class BoQGenerationServiceTest(SimpleTestCase):
 
 
 class BoQItemSchemaTest(SimpleTestCase):
-    def test_fallback_metadata_is_accepted_but_unknown_fields_are_rejected(self):
+    def test_ai_item_schema_rejects_fallback_and_unknown_fields(self):
+        # Strict AI: fallback metadata fields are not part of the schema and
+        # must be rejected (extra="forbid"), as must any unknown field.
         data = {
             "sections": [
                 {
@@ -144,8 +146,6 @@ class BoQItemSchemaTest(SimpleTestCase):
                             "quantity": 1,
                             "rate": 100,
                             "confidence": 0.3,
-                            "is_fallback": True,
-                            "rate_source": "rate_library_csv",
                         }
                     ],
                 }
@@ -153,146 +153,25 @@ class BoQItemSchemaTest(SimpleTestCase):
         }
 
         schema = PydanticValidator.validate(data)
-
         item = schema.sections[0].items[0]
-        self.assertTrue(item.is_fallback)
-        self.assertEqual(item.rate_source, "rate_library_csv")
+        self.assertEqual(item.item_no, "1.1")
+        self.assertEqual(item.rate, 100)
 
-        data["sections"][0]["items"][0]["unexpected"] = True
+        # Fallback metadata is not accepted.
+        data["sections"][0]["items"][0]["is_fallback"] = True
         with self.assertRaises(ValidationError):
             PydanticValidator.validate(data)
 
+        data["sections"][0]["items"][0].pop("is_fallback")
+        data["sections"][0]["items"][0]["rate_source"] = "rate_library_csv"
+        with self.assertRaises(ValidationError):
+            PydanticValidator.validate(data)
 
-class ApplyDefaultsTest(SimpleTestCase):
-    """Tests for _apply_defaults in the AI generator."""
-
-    def test_apply_defaults_marks_defaulted_items_as_fallback(self):
-        from boq.services.ai_generator import _apply_defaults
-
-        default_lookup = {
-            "C.1": {
-                "item_no": "C.1",
-                "description": "Concrete blinding 50mm thick",
-                "unit": "m²",
-                "quantity": 0,
-                "rate": 35000.0,
-                "confidence": 0.5,
-            }
-        }
-
-        data = {
-            "sections": [
-                {
-                    "name": "C. Concrete Works",
-                    "items": [
-                        {
-                            "item_no": "C.1",
-                            "description": "",
-                            "unit": "m²",
-                            "quantity": 0,
-                            "rate": 0,
-                            "confidence": 0,
-                        }
-                    ],
-                }
-            ]
-        }
-
-        with patch(
-            "boq.services.ai_generator.get_rate_from_library_with_fallback",
-            return_value=None,
-        ):
-            result = _apply_defaults(data, default_lookup)
-
-        item = result["sections"][0]["items"][0]
-        self.assertTrue(item["is_fallback"])
-        self.assertEqual(item["rate_source"], "measurement_context_yaml")
-        self.assertEqual(item["quantity"], 1.0)  # default qty was 0, so 1.0 fallback
-        self.assertEqual(item["rate"], 35000.0)
-        self.assertEqual(item["description"], "Concrete blinding 50mm thick")
-
-    def test_apply_defaults_rate_from_library_sets_rate_source(self):
-        from boq.services.ai_generator import _apply_defaults
-
-        default_lookup = {
-            "C.1": {
-                "item_no": "C.1",
-                "description": "Concrete blinding",
-                "unit": "m²",
-                "quantity": 50,
-                "rate": 0,
-                "confidence": 0.5,
-            }
-        }
-
-        data = {
-            "sections": [
-                {
-                    "name": "C. Concrete Works",
-                    "items": [
-                        {
-                            "item_no": "C.1",
-                            "description": "Concrete blinding",
-                            "unit": "m²",
-                            "quantity": 50,
-                            "rate": 0,
-                            "confidence": 0.8,
-                        }
-                    ],
-                }
-            ]
-        }
-
-        with patch(
-            "boq.services.ai_generator.get_rate_from_library_with_fallback",
-            return_value=40000.0,
-        ):
-            result = _apply_defaults(data, default_lookup)
-
-        item = result["sections"][0]["items"][0]
-        self.assertTrue(item["is_fallback"])
-        self.assertEqual(item["rate_source"], "rate_library_csv")
-        self.assertEqual(item["rate"], 40000.0)
-        self.assertFalse(item["quantity"] == 1.0)  # quantity was already valid
-
-    def test_ai_extracted_item_not_marked_fallback(self):
-        from boq.services.ai_generator import _apply_defaults
-
-        default_lookup = {
-            "C.1": {
-                "item_no": "C.1",
-                "description": "Concrete blinding",
-                "unit": "m²",
-                "quantity": 0,
-                "rate": 35000.0,
-                "confidence": 0.5,
-            }
-        }
-
-        data = {
-            "sections": [
-                {
-                    "name": "C. Concrete Works",
-                    "items": [
-                        {
-                            "item_no": "C.1",
-                            "description": "Concrete blinding 50mm thick under slab",
-                            "unit": "m²",
-                            "quantity": 120,
-                            "rate": 35000,
-                            "confidence": 0.85,
-                        }
-                    ],
-                }
-            ]
-        }
-
-        result = _apply_defaults(data, default_lookup)
-
-        item = result["sections"][0]["items"][0]
-        self.assertFalse(item.get("is_fallback", False))
-        self.assertIsNone(item.get("rate_source"))
-        self.assertEqual(item["quantity"], 120)
+        # Any unknown field is rejected.
+        data["sections"][0]["items"][0].pop("rate_source")
+        data["sections"][0]["items"][0]["unexpected"] = True
+        with self.assertRaises(ValidationError):
+            PydanticValidator.validate(data)
 
 
 class BoQWorkflowServiceReviewTest(SimpleTestCase):

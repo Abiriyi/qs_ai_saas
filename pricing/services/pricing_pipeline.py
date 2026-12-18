@@ -38,11 +38,15 @@ class PricingPipeline:
         return pricing_result
 
     def _generate_ai_rate(self, item):
-        """Return an AI-generated unit rate; failures propagate to the caller."""
+        """Return an AI-generated unit rate; no fallback to the rate library."""
         element = item.get("element") or item.get("description") or ""
         description = item.get("description") or element
         unit = item.get("unit") or ""
         location = item.get("location") or "Kaduna"
 
         ai_rate = get_rate_from_ai(element, description, unit, location)
-        return float(ai_rate), "ai_generated"
+        if ai_rate is not None:
+            return float(ai_rate), "ai_generated"
+
+        # AI could not price the item; no library fallback.
+        return None, "unmatched"

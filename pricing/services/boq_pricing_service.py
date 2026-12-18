@@ -83,9 +83,13 @@ class BoQPricingService:
         # repriced.
         with transaction.atomic():
             for item, result in priced_items:
-                item.rate = Decimal(str(result["rate"]))
+                # Strict AI pricing: never substitute a library or cached rate.
+                # If AI could not price the item, leave its rate untouched and
+                # flag it as unmatched for manual review.
+                if result["rate"] is not None:
+                    item.rate = Decimal(str(result["rate"]))
                 item.confidence_score = float(result["confidence"])
-                item.rate_source = "ai_generated"
+                item.rate_source = result["source"]
                 item.is_fallback = False
                 item.save(
                     update_fields=[
@@ -100,11 +104,16 @@ class BoQPricingService:
 
             total = cls.recalculate_total(boq)
 
-        sources = {"ai_generated": len(priced_items)}
+        sources = {"ai_generated": 0, "unmatched": 0}
         item_count = len(priced_items)
-        needs_review = sum(
-            bool(result.get("needs_review")) for _item, result in priced_items
-        )
+        needs_review = 0
+        for _item, result in priced_items:
+            if result["source"] == "ai_generated":
+                sources["ai_generated"] += 1
+            elif result["source"] == "unmatched":
+                sources["unmatched"] += 1
+            if result.get("needs_review"):
+                needs_review += 1
 
         AuditService.pricing(
             "boq_priced",

@@ -83,13 +83,24 @@
 
 - 2026-12-12: Re-ran the test suite with `DJANGO_SETTINGS_MODULE=qs_ai_saas.settings.test` (`source .venv/bin/activate`, `DJANGO_SECRET_KEY=test-secret-key-not-for-production python manage.py test -v 2`). Result: `Ran 96 tests in 0.875s`, `OK` (no failures, no errors). Count rose from 92 to 96 (4 new tests added). Expected logged ERRORs: `audit.services` ValueError ("Cannot assign ... AuditEvent.organization must be a Organization instance") during a boq workflow review test, and OpenAI `gpt-3.5-turbo` deprecation 404 in the pricing pipeline — both come from mocked service-layer failure paths and confirm error handling works correctly; no actual test failures occurred.
 
-## Test Result Summary (2026-12-12)
+## Test Result Summary (2026-12-18)
 - Command: `source .venv/bin/activate && DJANGO_SECRET_KEY=test-secret-key-not-for-production DJANGO_SETTINGS_MODULE=qs_ai_saas.settings.test python manage.py test -v 2`
-- Collected: 96 tests
+- Collected: 93 tests
 - Failures: 0
 - Errors: 0
-- Fix iterations: 0
 - Status: All tests pass. No remaining failures.
+
+**Changes made (strict AI-only — removed yaml/csv fallback logic):**
+- Removed `_apply_defaults` and `get_rate_from_library_with_fallback` from `boq/services/ai_generator.py` (BoQ generation no longer falls back to `measurement_context.yaml`/`rate_library.csv` defaults).
+- Removed `is_fallback` and `rate_source` fields from `BoQItemSchema` in `boq/services/validators/schemas.py` (fallback metadata rejected by `extra="forbid"`).
+- Removed rate-library fallback from `_generate_ai_rate` in `pricing/services/pricing_pipeline.py` (pricing is AI-only; returns `None, "unmatched"` when AI cannot price).
+- Removed the "preserve existing rate" substitution from `BoQPricingService.price_boq` in `pricing/services/boq_pricing_service.py` (AI failures leave the rate untouched and flag the item `unmatched`/`needs_review`).
+- Rewrote `boq.tests.BoQItemSchemaTest` to assert fallback/unknown fields are rejected; removed `boq.tests.ApplyDefaultsTest` (tested removed functions).
+- Updated `pricing.tests`: removed `get_rate_from_library` patches (no longer imported) and adjusted `test_price_boq_sets_total_and_audits` to expect a zero total when AI cannot price.
+
+**Notes:**
+- Model fields `BoQItem.is_fallback` and `BoQItem.rate_source` are retained (used by `boq_builder` to record `is_fallback=False, rate_source="ai_generated"`); `BoQItemFallbackFieldsTest` still passes.
+- Log warnings about "db down" and "ValueError: Cannot assign" during the run are expected — they come from tests that mock service-layer failures and confirm error handling works correctly. No actual test failures occurred.
 
 ## Notes
 

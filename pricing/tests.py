@@ -113,8 +113,11 @@ class BoQTotalAmountTests(TestCase):
         self.boq.refresh_from_db()
 
         self.assertEqual(summary["items"], 1)
-        # Blockwork has a real rate in the CSV library, so the total must be > 0.
-        self.assertGreater(self.boq.total_amount, Decimal("0"))
+        # Strict AI: AI could not price the item and there is no library
+        # fallback, so the item's rate stays 0 and the total is 0.
+        self.assertEqual(self.boq.total_amount, Decimal("0"))
+        self.assertEqual(summary["sources"].get("unmatched"), 1)
+        self.assertEqual(summary["needs_review"], 1)
         from audit.models import AuditEvent
 
         self.assertTrue(
@@ -161,15 +164,9 @@ class PricingZeroRateRegressionTests(TestCase):
     def test_price_item_returns_none_and_needs_review_when_no_rate_found(self):
         # Force both the CSV library and the AI lookup to miss.
         pipeline = PricingPipeline(self.project)
-        with (
-            patch(
-                "pricing.services.pricing_pipeline.get_rate_from_library",
-                return_value=None,
-            ),
-            patch(
-                "pricing.services.pricing_pipeline.get_rate_from_ai",
-                return_value=None,
-            ),
+        with patch(
+            "pricing.services.pricing_pipeline.get_rate_from_ai",
+            return_value=None,
         ):
             result = pipeline.price_item(
                 {
@@ -200,22 +197,17 @@ class PricingZeroRateRegressionTests(TestCase):
         self.boq.refresh_from_db()
         self.assertEqual(self.boq.total_amount, Decimal("35000"))
 
-        with (
-            patch(
-                "pricing.services.pricing_pipeline.get_rate_from_library",
-                return_value=None,
-            ),
-            patch(
-                "pricing.services.pricing_pipeline.get_rate_from_ai",
-                return_value=None,
-            ),
+        with patch(
+            "pricing.services.pricing_pipeline.get_rate_from_ai",
+            return_value=None,
         ):
             summary = BoQPricingService.price_boq(self.boq, actor=self.user)
 
         item = BoQItem._base_manager.get(item_no="Z1")
         self.boq.refresh_from_db()
 
-        # The original rate must survive -- no zeroing out.
+        # Strict AI: the existing rate is untouched (not substituted), and the
+        # item is flagged unmatched for manual review.
         self.assertEqual(item.rate, Decimal("7000"))
         self.assertEqual(self.boq.total_amount, Decimal("35000"))
         self.assertEqual(summary["sources"].get("unmatched"), 1)
