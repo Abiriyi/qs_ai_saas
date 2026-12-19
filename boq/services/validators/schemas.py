@@ -23,6 +23,12 @@ class BoQItemSchema(BaseModel):
         max_length=20,
     )
 
+    source_reference: str | None = Field(
+        default=None,
+        max_length=1000,
+        description="Drawing number and page, or document/page reference supporting this item.",
+    )
+
     quantity: float = Field(gt=0)
 
     rate: float = Field(gt=0)

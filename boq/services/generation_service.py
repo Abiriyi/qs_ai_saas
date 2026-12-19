@@ -14,6 +14,7 @@ from boq.services.ai_generator import (
 from boq.services.boq_builder import (
     build_boq_from_engine,
 )
+from boq.services.drawing_vision_extractor import DrawingVisionExtractor
 
 from boq.services.validators.pydantic_validator import (
     PydanticValidator,
@@ -63,6 +64,7 @@ class BoQGenerationService:
         text: str,
         project,
         user,
+        drawing_documents=None,
     ) -> GenerationResult:
 
         start = time.perf_counter()
@@ -78,9 +80,20 @@ class BoQGenerationService:
         # AI Generation
         #
 
+        generation_text = text
+        if drawing_documents is not None:
+            visual_evidence = DrawingVisionExtractor.extract_documents(
+                drawing_documents
+            )
+            if visual_evidence:
+                generation_text = (
+                    f"{text}\n\n--- AI visual drawing extraction evidence ---\n"
+                    f"{visual_evidence}"
+                )
+
         generator = BoQAIGenerator()
 
-        raw_json = generator.generate(text)
+        raw_json = generator.generate(generation_text)
         logger.info("AI BoQ generation completed with model %s.", generator.model)
 
         #
@@ -202,16 +215,16 @@ class BoQGenerationService:
         text: str,
         project,
         user,
+        drawing_documents=None,
     ) -> dict:
         """
         Generate a BoQ, apply the validation/confidence gate, and then
         submit the draft to QS review. This prevents unsafe auto-approval.
         """
-        result = cls.generate(
-            text=text,
-            project=project,
-            user=user,
-        )
+        generate_kwargs = {"text": text, "project": project, "user": user}
+        if drawing_documents is not None:
+            generate_kwargs["drawing_documents"] = drawing_documents
+        result = cls.generate(**generate_kwargs)
 
         boq = BoQWorkflowService.submit_for_review(result.boq)
         if getattr(boq, "status", None) != BoQStatus.REVIEW_PENDING:

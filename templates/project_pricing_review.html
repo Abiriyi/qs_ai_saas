@@ -81,6 +81,7 @@
                     <tr>
                       <th>Item</th>
                       <th>Description</th>
+                      <th>Drawing / page</th>
                       <th>Unit</th>
                       <th>Qty</th>
                       <th>Rate</th>
@@ -101,6 +102,7 @@
                           {% endif %}
                         </td>
                         <td>{{ item.description }}</td>
+                        <td>{{ item.source_reference|default:"—" }}</td>
                         <td>{{ item.unit }}</td>
                         <td>{{ item.quantity }}</td>
                         <td>₦{{ item.rate }}</td>

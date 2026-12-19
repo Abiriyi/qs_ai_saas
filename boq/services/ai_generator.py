@@ -52,6 +52,7 @@ The JSON MUST follow exactly this schema:
                     "item_no":"A.1",
                     "description":"Mobilization and demobilization of plant and equipment",
                     "unit":"item",
+                    "source_reference":"Drawing A-101, page 2",
                     "quantity":1,
                     "rate":500000,
                     "confidence":0.8
@@ -66,12 +67,14 @@ MEASUREMENT AND COMPLETENESS WORKFLOW:
 1. Review all supplied text before taking off quantities. Build an internal scope checklist covering every work element actually shown or specified: preliminaries; demolition/alterations where applicable; substructure; concrete, reinforcement and formwork; masonry; structural steel/timber; finishes; doors/windows/glazing; roofing; plumbing, drainage and sanitary installations; electrical and other building services; external works. Do not add an element just because it appears on this checklist.
 2. Measure each supported element from explicit dimensions, dimension strings, schedules, counts, or stated quantities in the source. Show the complete dimensions and arithmetic in the quantity field's supporting internal calculation before returning the final quantity. Apply BESMM4R rules for item separation, units, deductions, laps, waste, and description; do not add waste unless the method/specification requires it.
 3. Cross-check totals and duplicates (e.g. opening counts against schedules, floor areas against room dimensions, wall areas against perimeter/height less openings, concrete volumes against member dimensions). Never count the same work twice across drawings, schedules, and specifications.
+   Visual extraction regions overlap intentionally; repeated dimension strings or schedule rows from adjacent regions on the same page are one source observation, not additional work.
 4. If a dimension, specification, or scope boundary needed for measurement is absent or unreadable, do not guess, use typical dimensions, assume a rectangular shape, or invent a quantity. Put the affected work and the exact missing information in `clarifications`; omit only that unmeasurable line. Do not use a token quantity such as 1 to evade this rule.
 5. Cover all measurable work shown in the documents, with separate lines where the measurement rules or materially different material/specification/size require separate items. Do not collapse a whole trade to one generic item. Do not create work that the documents do not show or specify.
 
 ITEM RULES:
 - Organize by the applicable BESMM4R work sections and sub-sections, not by rooms. Use section codes only when you know them; never invent a BESMM code. Keep a consistent, unique item numbering sequence within the BoQ.
 - Write full, tender-ready descriptions: work/material, type or grade, dimensions/thickness, location/level where relevant, method/finish, and other distinguishing particulars that are stated or measurable. State an unknown specification in `clarifications`; never invent it.
+- Set `source_reference` to the drawing/document number and page supporting the item whenever that information is available. Do not invent drawing numbers or page references; otherwise use null.
 - Use room names only as a location qualifier where useful, never as the work description.
 - Use BESMM4R units and conventions. Keep units consistent (m, m2, m3, kg, nr, item, or the applicable standard unit); do not mix `sq m`, `m2`, and `m²` in one BoQ.
 - Price each measured item in Nigerian Naira using AI market knowledge for the project's stated location and current date. Treat each rate as an estimate, not a quotation. Do not use or claim any template, default, CSV, rate-library, cached, or fallback value.

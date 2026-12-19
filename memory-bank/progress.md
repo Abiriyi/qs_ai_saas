@@ -116,3 +116,11 @@
 - Tightened AI-only rate instructions with current-date and location context. Removed the implicit Kaduna pricing assumption when a project has no location and changed the review estimate display from GBP to NGN.
 - Syntax-only `py_compile` check and `git diff --check` passed. The test suite was not run.
 - Current technical limit: uploaded PDF extraction supplies extracted text to the BoQ model; drawing geometry present only as graphics is not measured by the current path, so its dimensions can still require better drawing extraction or design clarification.
+
+## 2026-12-19 — Groq visual drawing extraction
+
+- Added `DrawingVisionExtractor`: renders drawing PDFs at 200 DPI into four overlapping regions per page, sends up to three image regions per request to the configured Groq vision model, and extracts visible dimension strings, schedule entries, specifications, and ambiguities with page/region references.
+- Wired visual evidence into async BoQ generation for uploaded documents marked as drawings. Visual extraction errors and missing Groq credentials fail the generation task; no OCR/heuristic or non-AI visual fallback is used.
+- Added `source_reference` to AI BoQ items, persisted it to the existing `BoQItem.source_reference` field, and displayed drawing/page references in the QS review table.
+- Added `GROQ_VISION_MODEL` and `BOQ_VISION_MAX_PAGES` settings and documented the Groq image-processing disclosure next to the generate action.
+- Syntax-only `py_compile` and `git diff --check` passed. No Groq API request or test suite run was performed.

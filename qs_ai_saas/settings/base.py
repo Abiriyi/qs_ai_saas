@@ -418,6 +418,10 @@ GROQ_BASE_URL = os.getenv(
     "GROQ_BASE_URL", "https://api.groq.com/openai/v1"
 )
 GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
+GROQ_VISION_MODEL = os.getenv("GROQ_VISION_MODEL", "qwen/qwen3.8-27b")
+
+# Maximum number of pages per drawing PDF sent to the Groq vision extractor.
+BOQ_VISION_MAX_PAGES = int(os.getenv("BOQ_VISION_MAX_PAGES", "80"))
 
 # AI provider selection: "groq" or "openai" (default: openai)
 AI_PROVIDER = os.getenv("AI_PROVIDER", "openai")

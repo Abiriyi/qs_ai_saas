@@ -10,7 +10,7 @@ apps** sharing the same codebase:
 | `qs-ai-flower` | Celery monitoring dashboard | `fly.flower.toml` |
 
 External services: **PostgreSQL**, **Redis**, **Tigris** (S3-compatible object
-storage), **OpenAI**.
+storage), **OpenAI** and/or **Groq**.
 
 ---
 
@@ -30,7 +30,7 @@ note their connection details.
 
 ## 2. Set secrets (never commit these)
 
-Set the same DB/Redis/storage/OpenAI secrets on every app that needs them.
+Set the same DB/Redis/storage/AI-provider secrets on every app that needs them.
 See [`SECRET_ROTATION.md`](./SECRET_ROTATION.md) for how to generate each one.
 
 ```bash
@@ -47,6 +47,10 @@ COMMON_SECRETS=(
   TIGRIS_SECRET_KEY=...
   TIGRIS_BUCKET=...
   OPENAI_API_KEY=sk-proj-...
+  GROQ_API_KEY=gsk-...             # required for Groq vision drawing extraction
+  AI_PROVIDER=groq                 # select Groq for text BoQ generation/pricing
+  GROQ_VISION_MODEL=qwen/qwen3.8-27b
+  BOQ_VISION_MAX_PAGES=80
 )
 
 for app in qs-ai-api qs-ai-worker qs-ai-flower; do

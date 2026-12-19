@@ -48,6 +48,7 @@ def build_boq_from_engine(
                 item_no=item["item_no"],
                 description=item["description"],
                 unit=item["unit"],
+                source_reference=item.get("source_reference"),
                 quantity=Decimal(str(item["quantity"])),
                 rate=Decimal(str(item["rate"])),
                 confidence_score=item.get("confidence", 0),

@@ -39,6 +39,9 @@ def finish_ai_boq_task(
         text=text,
         project=project,
         user=user,
+        drawing_documents=project.documents.filter(
+            document_type="drawing"
+        ).order_by("uploaded_at"),
     )
 
     logger.info(
