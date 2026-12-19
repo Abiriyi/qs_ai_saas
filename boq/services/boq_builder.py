@@ -49,9 +49,13 @@ def build_boq_from_engine(
                 description=item["description"],
                 unit=item["unit"],
                 source_reference=item.get("source_reference"),
+                source_evidence_ids=[
+                    str(value) for value in item.get("source_evidence_ids", [])
+                ],
                 quantity_calculation=item.get("quantity_calculation") or "",
                 quantity=Decimal(str(item["quantity"])),
                 rate=Decimal(str(item["rate"])),
+                rate_explanation=item.get("rate_explanation") or {},
                 confidence_score=item.get("confidence", 0),
                 is_fallback=False,
                 rate_source="ai_generated",
@@ -71,6 +75,9 @@ def build_boq_from_engine(
             work_scope=clarification.get("work_scope", ""),
             source_reference=clarification.get("source_reference") or "",
             source_evidence=clarification.get("source_evidence", ""),
+            source_evidence_ids=[
+                str(value) for value in clarification.get("source_evidence_ids", [])
+            ],
             organization=project.organization,
         )
 

@@ -18,6 +18,7 @@ from boq.services.quantity_calculation import (
     evaluate_quantity_calculation,
 )
 from boq.services.validators.schemas import BoQItemSchema
+from boq.services.validators.rate_build_up import validate_rate_build_up
 
 
 class ClarificationResolutionError(ValueError):
@@ -68,6 +69,7 @@ class BoQClarificationService:
             work_scope=clarification.work_scope,
             source_reference=clarification.source_reference,
             source_evidence=clarification.source_evidence,
+            source_evidence_ids=clarification.source_evidence_ids,
             response=clarification.response,
             existing_item_numbers=existing_item_numbers,
         )
@@ -101,6 +103,11 @@ class BoQClarificationService:
                     f'AI returned duplicate item number "{item.item_no}".'
                 )
             item_numbers.add(item.item_no)
+            allowed_evidence_ids = set(clarification.source_evidence_ids or [])
+            if not {str(value) for value in item.source_evidence_ids}.issubset(allowed_evidence_ids):
+                raise ClarificationResolutionError(
+                    f'AI item "{item.item_no}" references drawing evidence outside this clarification.'
+                )
             if not item.quantity_calculation:
                 raise ClarificationResolutionError(
                     f'AI item "{item.item_no}" has no quantity calculation.'
@@ -119,6 +126,12 @@ class BoQClarificationService:
                     f'AI item "{item.item_no}" quantity {reported} does not match '
                     f"its calculation ({calculated})."
                 )
+            try:
+                validate_rate_build_up(item.rate_explanation, item.rate)
+            except (KeyError, TypeError, ValueError) as exc:
+                raise ClarificationResolutionError(
+                    f'AI item "{item.item_no}" has an invalid rate build-up: {exc}'
+                ) from exc
             validated_items.append((section_name, item))
 
         created_items = []
@@ -162,8 +175,13 @@ class BoQClarificationService:
                         quantity=Decimal(str(item_data.quantity)),
                         quantity_calculation=item_data.quantity_calculation,
                         rate=Decimal(str(item_data.rate)),
+                        rate_explanation=item_data.rate_explanation or {},
                         confidence_score=item_data.confidence,
                         source_reference=item_data.source_reference or clarification.source_reference,
+                        source_evidence_ids=(
+                            [str(value) for value in item_data.source_evidence_ids]
+                            or clarification.source_evidence_ids
+                        ),
                         rate_source="ai_generated",
                         is_fallback=False,
                         is_ai_generated=True,

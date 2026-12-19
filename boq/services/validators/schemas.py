@@ -1,5 +1,6 @@
 from pydantic import BaseModel, Field, ConfigDict
 from typing import List
+from uuid import UUID
 
 
 class BoQItemSchema(BaseModel):
@@ -27,6 +28,13 @@ class BoQItemSchema(BaseModel):
         default=None,
         max_length=1000,
         description="Drawing number and page, or document/page reference supporting this item.",
+    )
+
+    source_evidence_ids: List[UUID] = Field(default_factory=list, max_length=12)
+
+    rate_explanation: dict | None = Field(
+        default=None,
+        description="AI market-rate build-up, assumptions, evidence note, and confidence.",
     )
 
     quantity_calculation: str | None = Field(
@@ -65,6 +73,7 @@ class BoQClarificationSchema(BaseModel):
     work_scope: str = Field(default="", max_length=2000)
     source_reference: str | None = Field(default=None, max_length=1000)
     source_evidence: str = Field(default="", max_length=8000)
+    source_evidence_ids: List[UUID] = Field(default_factory=list, max_length=12)
 
 
 class BoQSchema(BaseModel):

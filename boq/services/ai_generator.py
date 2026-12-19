@@ -53,9 +53,11 @@ The JSON MUST follow exactly this schema:
                     "description":"Mobilization and demobilization of plant and equipment",
                     "unit":"item",
                     "source_reference":"Drawing A-101, page 2",
+                    "source_evidence_ids":[],
                     "quantity_calculation":"1",
                     "quantity":1,
                     "rate":500000,
+                    "rate_explanation":{"currency":"NGN","location":"Nigeria (location not specified)","pricing_date":"2026-12-19","components":[{"name":"Labour","amount_per_unit":400000,"basis":"AI-estimated labour for this item"}],"direct_subtotal":400000,"overheads_and_profit":100000,"taxes":0,"total_rate":500000,"confidence":0.55,"assumptions":[],"evidence_note":"AI market estimate; no external quotation or source document supplied.","external_sources":[]},
                     "confidence":0.8
                 }}
             ]
@@ -76,10 +78,13 @@ ITEM RULES:
 - Organize by the applicable BESMM4R work sections and sub-sections, not by rooms. Use section codes only when you know them; never invent a BESMM code. Keep a consistent, unique item numbering sequence within the BoQ.
 - Write full, tender-ready descriptions: work/material, type or grade, dimensions/thickness, location/level where relevant, method/finish, and other distinguishing particulars that are stated or measurable. State an unknown specification in `clarifications`; never invent it.
 - Set `source_reference` to the drawing/document number and page supporting the item whenever that information is available. Do not invent drawing numbers or page references; otherwise use null.
+- Set `source_evidence_ids` to the IDs of the retained drawing regions that support the item. Use only IDs present in the visual extraction evidence; use an empty list when no drawing crop applies.
 - Set `quantity_calculation` to a numeric arithmetic expression that exactly produces the quantity in the stated unit. Use only numbers, parentheses, +, -, *, and /. Put units and dimension labels in the description, not inside the expression. Show deductions as subtraction. Never use an unexplained stated total as a formula; if the take-off cannot be expressed from supported dimensions/counts, omit that line and add a clarification.
 - Use room names only as a location qualifier where useful, never as the work description.
 - Use BESMM4R units and conventions. Keep units consistent (m, m2, m3, kg, nr, item, or the applicable standard unit); do not mix `sq m`, `m2`, and `m²` in one BoQ.
 - Price each measured item in Nigerian Naira using AI market knowledge for the project's stated location and current date. Treat each rate as an estimate, not a quotation. Do not use or claim any template, default, CSV, rate-library, cached, or fallback value.
+- Include a `rate_explanation` for every item. Break the unit rate into direct cost components (`name`, `amount_per_unit`, `basis`), `direct_subtotal`, `overheads_and_profit`, `taxes`, and `total_rate`; these must add up exactly to the item `rate` to two decimal places. Include `currency`=`NGN`, `location`, current `pricing_date` (YYYY-MM-DD), `confidence` (0 to 1), `assumptions`, `evidence_note`, and `external_sources`.
+- Be explicit that rates are AI market estimates. No live quotation/database is supplied in this generation call: set `external_sources` to an empty list and do not invent source names, URLs, quotations, or supplier evidence. State assumptions and exclusions in plain language.
 - Do not include fields other than `sections` and `clarifications`, or the fields defined on each item in the schema.
 
 QUANTITY AND RATE RULES:
@@ -155,6 +160,7 @@ QUANTITY AND RATE RULES:
         work_scope,
         source_reference,
         source_evidence,
+        source_evidence_ids,
         response,
         existing_item_numbers,
     ):
@@ -163,8 +169,8 @@ QUANTITY AND RATE RULES:
 Use only the clarification question, scope, source reference, relevant source evidence, and QS response supplied below. Do not revise or add unrelated work. Do not invent dimensions, specifications, or quantities. If the answer still lacks information needed to measure, return no item for that work and ask a precise follow-up question.
 
 Return only JSON in this shape:
-{"items":[{"section_name":"BESMM4R work section","item_no":"unique item number","description":"full tender-ready description","unit":"BESMM4R unit","source_reference":"source document/page or null","quantity_calculation":"numeric expression using only numbers and + - * / parentheses","quantity":1,"rate":1,"confidence":0.8}],"follow_up_questions":[]}
-The arithmetic expression must evaluate exactly to quantity when rounded to 3 decimal places. Rates must be positive AI-generated Nigerian Naira unit rates. Each item must be supported by the supplied answer. Do not use libraries, cached rates, defaults, or fallback values. Use no fields other than those shown.
+{"items":[{"section_name":"BESMM4R work section","item_no":"unique item number","description":"full tender-ready description","unit":"BESMM4R unit","source_reference":"source document/page or null","source_evidence_ids":[],"quantity_calculation":"numeric expression using only numbers and + - * / parentheses","quantity":1,"rate":1,"rate_explanation":{"currency":"NGN","location":"...","pricing_date":"YYYY-MM-DD","components":[{"name":"Materials","amount_per_unit":1,"basis":"..."}],"direct_subtotal":1,"overheads_and_profit":0,"taxes":0,"total_rate":1,"confidence":0.5,"assumptions":[],"evidence_note":"AI market estimate; no external source supplied.","external_sources":[]},"confidence":0.8}],"follow_up_questions":[]}
+The arithmetic expression must evaluate exactly to quantity when rounded to 3 decimal places. Rate explanation component amounts, overhead and profit, and taxes must sum to `rate` to two decimal places. Rates are AI-generated Nigerian Naira estimates. Do not fabricate sources, supplier quotes, or live market data. Each item must be supported by the supplied answer. `source_evidence_ids` may contain only IDs in the supplied source_evidence_ids list. Do not use libraries, cached rates, defaults, or fallback values. Use no fields other than those shown.
 """
         user_prompt = json.dumps(
             {
@@ -172,6 +178,8 @@ The arithmetic expression must evaluate exactly to quantity when rounded to 3 de
                 "work_scope": work_scope,
                 "source_reference": source_reference,
                 "source_evidence": source_evidence,
+                "source_evidence_ids": source_evidence_ids,
+                "source_evidence_ids": source_evidence_ids,
                 "quantity_surveyor_response": response,
                 "existing_item_numbers_to_avoid": existing_item_numbers,
             },

@@ -6,7 +6,10 @@ import logging
 
 import fitz
 from django.conf import settings
+from django.core.files.base import ContentFile
+from django.core.files.storage import default_storage
 
+from boq.models import DrawingEvidence
 from qs_ai_project.ai_provider import get_ai_client_and_model
 
 logger = logging.getLogger(__name__)
@@ -194,6 +197,32 @@ Use empty strings and arrays when information is not present. Confidence is 0 to
                         page_number=page_number,
                     )
                     for region_data in extracted:
+                        region = region_data["region"]
+                        image_bytes = dict(regions)[region]
+                        evidence = DrawingEvidence.objects.filter(
+                            document=document,
+                            page_number=page_number,
+                            region=region,
+                        ).first()
+                        if evidence is None:
+                            evidence = DrawingEvidence(
+                                document=document,
+                                page_number=page_number,
+                                region=region,
+                                organization=document.organization,
+                            )
+                        elif evidence.image and default_storage.exists(evidence.image.name):
+                            default_storage.delete(evidence.image.name)
+
+                        evidence.extracted_data = region_data
+                        evidence.ai_model = model
+                        evidence.image.save(
+                            f"page-{page_number:04d}-{region}.png",
+                            ContentFile(image_bytes),
+                            save=False,
+                        )
+                        evidence.save()
+                        region_data["source_evidence_id"] = str(evidence.id)
                         output.append(
                             json.dumps(
                                 {

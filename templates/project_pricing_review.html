@@ -51,6 +51,9 @@
                     <p>{{ clarification.source_evidence }}</p>
                   </details>
                 {% endif %}
+                {% for evidence_id in clarification.source_evidence_ids %}
+                  <a href="{% url 'drawing_evidence_image' evidence_id %}" target="_blank" rel="noopener">View cited drawing crop</a>
+                {% endfor %}
                 <p>Status: {{ clarification.get_status_display }}</p>
                 {% if clarification.response %}<p>Latest answer: {{ clarification.response }}</p>{% endif %}
                 {% if clarification.processing_error %}<p class="clarification-error">{{ clarification.processing_error }}</p>{% endif %}
@@ -146,11 +149,39 @@
                           {% endif %}
                         </td>
                         <td>{{ item.description }}</td>
-                        <td>{{ item.source_reference|default:"—" }}</td>
+                        <td>
+                          {{ item.source_reference|default:"—" }}
+                          {% for evidence_id in item.source_evidence_ids %}
+                            <br /><a href="{% url 'drawing_evidence_image' evidence_id %}" target="_blank" rel="noopener">View drawing crop</a>
+                          {% endfor %}
+                        </td>
                         <td>{{ item.unit }}</td>
                         <td>{{ item.quantity }}</td>
                         <td><code>{{ item.quantity_calculation|default:"Not recorded" }}</code></td>
-                        <td>₦{{ item.rate }}</td>
+                        <td>
+                          ₦{{ item.rate }}
+                          {% if item.rate_explanation %}
+                            <details class="rate-explanation">
+                              <summary>Rate build-up</summary>
+                              <small>{{ item.rate_explanation.location }} · {{ item.rate_explanation.pricing_date }} · confidence {{ item.rate_explanation.confidence|floatformat:2 }}</small>
+                              <ul>
+                                {% for component in item.rate_explanation.components %}
+                                  <li>{{ component.name }}: ₦{{ component.amount_per_unit }} per {{ item.unit }} — {{ component.basis }}</li>
+                                {% endfor %}
+                                <li>Direct subtotal: ₦{{ item.rate_explanation.direct_subtotal }}</li>
+                                <li>Overheads and profit: ₦{{ item.rate_explanation.overheads_and_profit }}</li>
+                                <li>Taxes: ₦{{ item.rate_explanation.taxes }}</li>
+                              </ul>
+                              <p>{{ item.rate_explanation.evidence_note }}</p>
+                              {% if item.rate_explanation.assumptions %}
+                                <strong>Assumptions</strong>
+                                <ul>{% for assumption in item.rate_explanation.assumptions %}<li>{{ assumption }}</li>{% endfor %}</ul>
+                              {% endif %}
+                            </details>
+                          {% else %}
+                            <small>Rate explanation unavailable for this item.</small>
+                          {% endif %}
+                        </td>
                         <td>₦{{ item.amount }}</td>
                         <td>
                           {% widthratio item.confidence_score 1 100 as item_confidence_percent %}

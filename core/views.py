@@ -7,11 +7,11 @@ from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
 from django.core.cache import cache
 from django.db import connections
-from django.http import JsonResponse
+from django.http import FileResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
-from boq.models import BoQ, BoQClarification, BoQItem, BoQItemReviewStatus, BoQStatus
+from boq.models import BoQ, BoQClarification, BoQItem, BoQItemReviewStatus, BoQStatus, DrawingEvidence
 from boq.services.workflow import BoQWorkflowError, BoQWorkflowService
 from boq.tasks import finish_ai_boq_task, resolve_boq_clarification_task
 from core.forms import OrganizationSignupForm, ProjectIntakeForm, UserLoginForm
@@ -65,6 +65,15 @@ def readyz(request):
         {"status": "ok" if ready else "unavailable", "checks": checks},
         status=200 if ready else 503,
     )
+
+
+@login_required(login_url="login")
+def drawing_evidence_image(request, evidence_id):
+    evidence = get_object_or_404(
+        DrawingEvidence.objects.filter(organization=request.user.organization),
+        pk=evidence_id,
+    )
+    return FileResponse(evidence.image.open("rb"), content_type="image/png")
 
 
 def home(request):

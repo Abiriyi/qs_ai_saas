@@ -88,12 +88,15 @@ class BoQPricingService:
                 # flag it as unmatched for manual review.
                 if result["rate"] is not None:
                     item.rate = Decimal(str(result["rate"]))
+                    if result.get("rate_explanation"):
+                        item.rate_explanation = result["rate_explanation"]
                 item.confidence_score = float(result["confidence"])
                 item.rate_source = result["source"]
                 item.is_fallback = False
                 item.save(
                     update_fields=[
                         "rate",
+                        "rate_explanation",
                         "confidence_score",
                         "rate_source",
                         "is_fallback",

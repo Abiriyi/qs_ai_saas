@@ -15,6 +15,7 @@ from boq.services.boq_builder import (
     build_boq_from_engine,
 )
 from boq.services.drawing_vision_extractor import DrawingVisionExtractor
+from boq.models import DrawingEvidence
 
 from boq.services.validators.pydantic_validator import (
     PydanticValidator,
@@ -107,6 +108,31 @@ class BoQGenerationService:
             )
         )
 
+        submitted_evidence_ids = {
+            str(evidence_id)
+            for section in validated_schema.sections
+            for item in section.items
+            for evidence_id in item.source_evidence_ids
+        }
+        submitted_evidence_ids.update(
+            str(evidence_id)
+            for clarification in validated_schema.clarifications
+            for evidence_id in clarification.source_evidence_ids
+        )
+        if submitted_evidence_ids:
+            valid_evidence_ids = {
+                str(evidence_id)
+                for evidence_id in DrawingEvidence.objects.filter(
+                    document__project=project
+                ).values_list("id", flat=True)
+            }
+            unknown_ids = submitted_evidence_ids - valid_evidence_ids
+            if unknown_ids:
+                raise ValueError(
+                    "AI referenced drawing evidence not belonging to this project: "
+                    + ", ".join(sorted(unknown_ids))
+                )
+
         #
         # STEP 3
         # Business validation
@@ -178,7 +204,7 @@ class BoQGenerationService:
                 "errors": list(validation_report.errors),
                 "warnings": list(validation_report.warnings),
                 "clarifications": [
-                    clarification.model_dump()
+                    clarification.model_dump(mode="json")
                     for clarification in validated_schema.clarifications
                 ],
             },

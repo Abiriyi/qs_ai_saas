@@ -509,6 +509,8 @@ class BoQItemDetailView(TenantAPIViewMixin, APIView):
                 item.rate = Decimal(str(request.data.get("rate")))
             except InvalidOperation:
                 return Response({"error": "rate must be numeric"}, status=status.HTTP_400_BAD_REQUEST)
+            # A manually changed rate must not retain an obsolete AI build-up.
+            item.rate_explanation = {}
 
         if "confidence_score" in request.data:
             try:

@@ -11,6 +11,7 @@ from boq.services.quantity_calculation import (
     QuantityCalculationError,
     evaluate_quantity_calculation,
 )
+from boq.services.validators.rate_build_up import validate_rate_build_up
 
 logger = logging.getLogger(__name__)
 
@@ -160,6 +161,19 @@ class BusinessValidator:
                     report.errors.append(
                         f'Item "{item.item_no}" '
                         "has negative rate."
+                    )
+
+                explanation = getattr(item, "rate_explanation", None)
+                try:
+                    validate_rate_build_up(explanation, item.rate)
+                    if not explanation.get("external_sources"):
+                        report.warnings.append(
+                            f'Item "{item.item_no}" rate is an AI market estimate '
+                            "with no external quotation or market source attached."
+                        )
+                except (KeyError, TypeError, ValueError, InvalidOperation) as exc:
+                    report.errors.append(
+                        f'Item "{item.item_no}" has an invalid rate build-up: {exc}'
                     )
 
         report.valid = (

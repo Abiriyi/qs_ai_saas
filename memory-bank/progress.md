@@ -132,3 +132,10 @@
 - Added an async, targeted clarification resolver: it uses only the clarification, relevant source evidence, and QS answer; validates every new item/formula/number; appends only the affected items, records audit metadata, recalculates the BoQ total, and returns the items to QS review. Insufficient answers produce follow-up questions.
 - Added answer forms/status/history to the BoQ review screen and read-only API serialization for calculations and clarification records.
 - Added migrations `0007` and `0008`. `makemigrations --check --dry-run`, Django system checks, review-template compilation, `py_compile`, and `git diff --check` passed. The test suite was not run, and database migrations were not applied.
+
+## 2026-12-19 — Explainable pricing, QS comparison, and retained drawing evidence
+
+- AI-only unit pricing now returns a validated NGN build-up with component basis, direct subtotal, overheads/profit, tax, total rate, pricing date/location, confidence, assumptions, and an explicit no-live-market-source note. Saved per-item explanations appear in the pricing review and read-only API; manually changed rates clear stale build-ups. Project descriptions are no longer mistaken for pricing locations.
+- Added a deterministic AI-vs-QS BoQ evaluation command and persisted `BoQEvaluationRun` records. It reports item coverage/matching, description similarity, quantity/rate/amount and total errors, plus take-off formula coverage/arithmetic accuracy and unmatched items. Added operating notes and limitations in `docs/BOQ_QUALITY_IMPROVEMENTS.md`.
+- Retained each Groq drawing crop and extracted data as `DrawingEvidence`, linked item/clarification evidence IDs through generation, API, and the review UI, and added an organization-scoped image route. Crop files are removed when evidence rows or source documents are deleted.
+- Added migration `0009_boqclarification_source_evidence_ids_and_more.py`. `makemigrations --check --dry-run`, `manage.py check`, template loading, `py_compile`, and `git diff --check` passed. Tests were not run, no Groq requests were made, and migrations were not applied.

@@ -1,7 +1,11 @@
 import uuid
+import os
 from decimal import Decimal
 from django.db import models
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
 from django.utils import timezone
+from django.core.files.storage import default_storage
 from core.models import BaseTenantModel
 from projects.models import Project
 from django.conf import settings
@@ -213,6 +217,12 @@ class BoQItem(BaseTenantModel):
 
     source_reference = models.TextField(null=True, blank=True)  # PDF trace
 
+    # References to retained AI-readable drawing crops supporting this item.
+    source_evidence_ids = models.JSONField(default=list, blank=True)
+
+    # AI market-rate build-up, assumptions, confidence, and sourcing note.
+    rate_explanation = models.JSONField(default=dict, blank=True)
+
     review_status = models.CharField(
         max_length=30,
         choices=BoQItemReviewStatus.choices,
@@ -314,6 +324,7 @@ class BoQClarification(BaseTenantModel):
     work_scope = models.TextField(blank=True)
     source_reference = models.TextField(blank=True)
     source_evidence = models.TextField(blank=True)
+    source_evidence_ids = models.JSONField(default=list, blank=True)
     response = models.TextField(blank=True)
     status = models.CharField(
         max_length=20,
@@ -339,3 +350,72 @@ class BoQClarification(BaseTenantModel):
 
     def __str__(self):
         return f"Clarification for {self.boq_id}: {self.question[:60]}"
+
+
+def drawing_evidence_upload_path(instance, filename):
+    safe_filename = os.path.basename(filename)
+    return (
+        f"boq/drawing-evidence/{instance.organization_id}/"
+        f"{instance.document_id}/{safe_filename}"
+    )
+
+
+class DrawingEvidence(BaseTenantModel):
+    document = models.ForeignKey(
+        "documents.UploadedDocument",
+        on_delete=models.CASCADE,
+        related_name="drawing_evidence",
+    )
+    page_number = models.PositiveIntegerField()
+    region = models.CharField(max_length=30)
+    image = models.ImageField(upload_to=drawing_evidence_upload_path)
+    extracted_data = models.JSONField(default=dict, blank=True)
+    ai_model = models.CharField(max_length=100, blank=True)
+
+    class Meta:
+        ordering = ["document_id", "page_number", "region"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["document", "page_number", "region"],
+                name="boq_unique_drawing_evidence_region",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.document_id} page {self.page_number} {self.region}"
+
+
+@receiver(post_delete, sender=DrawingEvidence)
+def delete_drawing_evidence_image(sender, instance, **kwargs):
+    """Remove retained crop images when evidence rows or source documents go."""
+    if instance.image and default_storage.exists(instance.image.name):
+        default_storage.delete(instance.image.name)
+
+
+class BoQEvaluationRun(BaseTenantModel):
+    candidate_boq = models.ForeignKey(
+        BoQ,
+        on_delete=models.CASCADE,
+        related_name="candidate_evaluations",
+    )
+    reference_boq = models.ForeignKey(
+        BoQ,
+        on_delete=models.CASCADE,
+        related_name="reference_evaluations",
+    )
+    metrics = models.JSONField(default=dict)
+    match_details = models.JSONField(default=dict)
+    match_threshold = models.FloatField(default=0.72)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="boq_evaluation_runs",
+    )
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"BoQ evaluation {self.candidate_boq_id} vs {self.reference_boq_id}"

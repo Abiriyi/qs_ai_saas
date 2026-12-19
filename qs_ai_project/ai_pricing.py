@@ -1,8 +1,9 @@
 # ai_pricing.py
 import os
-import re
+import json
 import logging
 from datetime import date
+from decimal import Decimal, InvalidOperation
 
 import pandas as pd
 
@@ -11,21 +12,21 @@ from qs_ai_project.ai_provider import get_ai_client_and_model
 logger = logging.getLogger(__name__)
 
 
-def get_rate_from_ai(element, description, unit, location="local"):
-    """
-    Query the configured AI provider for a unit rate. Fail rather than using
-    a local rate library when AI pricing is unavailable.
-    """
+def get_rate_from_ai(element, description, unit, location="local", *, include_explanation=False):
+    """Return an AI-only rate, optionally including a validated build-up."""
+    today = date.today().isoformat()
     prompt = f"""
-You are a Nigerian construction Quantity Surveyor pricing a measured BESMM4R BoQ item.
-Return one indicative current-market unit rate in Nigerian naira (NGN) for {location}, as of {date.today().isoformat()}.
-Price only the work described, with the supplied unit and specification. Include the ordinary labour, materials, plant, wastage, overhead and profit normally included in that unit rate under the stated measurement basis; do not add work measured elsewhere. If a material specification is absent, use a cautious market estimate for the described work and do not pretend the specification is known.
+Price one measured BESMM4R BoQ item in Nigerian Naira for {location}, as of {today}.
+Price only the described work and supplied unit. Break the rate into direct resource cost components with a plain-language cost basis per BoQ unit, then state direct_subtotal, overheads_and_profit, taxes, and total_rate. The arithmetic must reconcile to two decimal places. Unless the user supplied tax instructions, set taxes to 0 and treat taxes as excluded.
 
 Element: {element}
 Full description: {description}
 Unit: {unit}
 
-Output ONLY a positive numeric rate, without currency symbol, range, thousands separator, or explanation. Do not use a rate library, template, cached value, or fallback.
+Return only JSON:
+{{"currency":"NGN","location":"{location}","pricing_date":"{today}","components":[{{"name":"Materials","amount_per_unit":100,"basis":"AI estimate for materials in one {unit}"}}],"direct_subtotal":100,"overheads_and_profit":15,"taxes":0,"total_rate":115,"confidence":0.5,"assumptions":[],"evidence_note":"Short explanation of the estimate basis"}}
+
+This request provides no live market feed, quotation, or external source. Do not invent named publications, suppliers, URLs, dates, quotations, or source claims. Return no external_sources field. Label this as an AI market estimate and list material assumptions. Do not use a rate library, template, cached value, or fallback.
 """
 
     client, model = get_ai_client_and_model()
@@ -39,27 +40,85 @@ Output ONLY a positive numeric rate, without currency symbol, range, thousands s
         response = client.chat.completions.create(
             model=model,
             messages=[
-                {"role": "system", "content": "You are a careful Nigerian quantity surveyor. Return only the requested AI-estimated numeric unit rate."},
-                {"role": "user", "content": prompt}
+                {
+                    "role": "system",
+                    "content": "You are a careful Nigerian quantity surveyor. Explain the unit rate with an arithmetic cost build-up and do not claim external evidence you were not given.",
+                },
+                {"role": "user", "content": prompt},
             ],
-            temperature=0.2
+            response_format={"type": "json_object"},
+            max_completion_tokens=4096,
+            temperature=0.1,
         )
-        rate_str = (response.choices[0].message.content or "").strip()
+        content = response.choices[0].message.content or ""
     except Exception:
         logger.exception("AI unit-rate request failed")
         raise
 
-    match = re.fullmatch(
-        r"(?:₦\s*)?(\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?",
-        rate_str,
-    )
-    if not match:
-        raise ValueError(f"AI returned an invalid unit rate: {rate_str!r}")
+    try:
+        data = json.loads(content)
+    except (json.JSONDecodeError, TypeError) as exc:
+        raise ValueError(f"AI returned invalid rate explanation JSON: {exc}") from exc
 
-    rate = float(rate_str.replace("₦", "").replace(",", "").strip())
-    if rate <= 0:
-        raise ValueError(f"AI returned a non-positive unit rate: {rate_str!r}")
-    return rate
+    if not isinstance(data, dict) or not isinstance(data.get("components"), list) or not data["components"]:
+        raise ValueError("AI rate explanation must contain direct cost components.")
+    if "external_sources" in data and data["external_sources"]:
+        raise ValueError("AI claimed external pricing sources that were not supplied.")
+
+    try:
+        component_total = Decimal("0")
+        components = []
+        for component in data["components"]:
+            if not isinstance(component, dict):
+                raise ValueError("Each rate component must be an object.")
+            amount = Decimal(str(component["amount_per_unit"]))
+            if not amount.is_finite() or amount < 0:
+                raise ValueError("Component costs must be finite and non-negative.")
+            component_total += amount
+            components.append(
+                {
+                    "name": str(component["name"]).strip(),
+                    "amount_per_unit": str(amount.quantize(Decimal("0.01"))),
+                    "basis": str(component["basis"]).strip(),
+                }
+            )
+        direct_subtotal = Decimal(str(data["direct_subtotal"]))
+        overheads = Decimal(str(data["overheads_and_profit"]))
+        taxes = Decimal(str(data["taxes"]))
+        total_rate = Decimal(str(data["total_rate"]))
+        confidence = float(data["confidence"])
+    except (KeyError, TypeError, ValueError, InvalidOperation) as exc:
+        raise ValueError(f"AI returned an incomplete rate build-up: {exc}") from exc
+
+    money = Decimal("0.01")
+    if component_total.quantize(money) != direct_subtotal.quantize(money):
+        raise ValueError("AI rate component amounts do not equal direct_subtotal.")
+    if (direct_subtotal + overheads + taxes).quantize(money) != total_rate.quantize(money):
+        raise ValueError("AI rate build-up does not reconcile to total_rate.")
+    if total_rate <= 0 or overheads < 0 or taxes < 0:
+        raise ValueError("AI returned a non-positive rate or negative additions.")
+    if not 0 <= confidence <= 1:
+        raise ValueError("AI rate confidence must be between 0 and 1.")
+
+    explanation = {
+        "currency": "NGN",
+        "location": str(location),
+        "pricing_date": today,
+        "components": components,
+        "direct_subtotal": str(direct_subtotal.quantize(money)),
+        "overheads_and_profit": str(overheads.quantize(money)),
+        "taxes": str(taxes.quantize(money)),
+        "total_rate": str(total_rate.quantize(money)),
+        "confidence": confidence,
+        "assumptions": [str(value) for value in data.get("assumptions", [])],
+        "evidence_note": (
+            "AI market estimate based on the item description and model cost knowledge. "
+            "No live quotation or external market source was supplied. "
+            + str(data.get("evidence_note") or "")
+        ).strip(),
+        "external_sources": [],
+    }
+    return explanation if include_explanation else float(total_rate)
 
 
 # Cache to avoid reloading repeatedly

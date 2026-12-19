@@ -1,7 +1,14 @@
 # boq/admin.py
 from django.contrib import admin
 
-from boq.models import BoQ, BoQClarification, BoQItem, BoQSection
+from boq.models import (
+    BoQ,
+    BoQClarification,
+    BoQEvaluationRun,
+    BoQItem,
+    BoQSection,
+    DrawingEvidence,
+)
 from core.admin import TenantAdmin
 
 
@@ -64,6 +71,28 @@ class BoQClarificationAdmin(TenantAdmin):
         "id",
         "response_history",
         "resolution_item_ids",
+        "created_at",
+        "updated_at",
+    )
+
+
+@admin.register(DrawingEvidence)
+class DrawingEvidenceAdmin(TenantAdmin):
+    list_display = ("document", "page_number", "region", "ai_model", "updated_at")
+    list_filter = ("ai_model",)
+    search_fields = ("document__original_filename", "region")
+    list_select_related = ("document",)
+    readonly_fields = ("id", "image", "extracted_data", "created_at", "updated_at")
+
+
+@admin.register(BoQEvaluationRun)
+class BoQEvaluationRunAdmin(TenantAdmin):
+    list_display = ("candidate_boq", "reference_boq", "match_threshold", "created_at")
+    list_select_related = ("candidate_boq", "reference_boq", "created_by")
+    readonly_fields = (
+        "id",
+        "metrics",
+        "match_details",
         "created_at",
         "updated_at",
     )
