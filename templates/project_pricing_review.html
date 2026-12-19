@@ -37,6 +37,28 @@
           <h2>Estimate breakdown</h2>
         </div>
 
+        {% if boq_clarifications %}
+          <div class="measurement-notes" role="status">
+            <strong>Information needed for reliable measurement</strong>
+            <ul>
+              {% for clarification in boq_clarifications %}
+                <li>{{ clarification }}</li>
+              {% endfor %}
+            </ul>
+          </div>
+        {% endif %}
+
+        {% if boq_warnings %}
+          <div class="measurement-notes" role="status">
+            <strong>BoQ review checks</strong>
+            <ul>
+              {% for warning in boq_warnings %}
+                <li>{{ warning }}</li>
+              {% endfor %}
+            </ul>
+          </div>
+        {% endif %}
+
         {% if boq and sections %}
           <div class="review-summary-strip">
             {% for status_key, count in review_summary.items %}

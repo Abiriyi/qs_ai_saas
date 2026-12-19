@@ -54,3 +54,7 @@ class BoQSchema(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     sections: List[BoQSectionSchema] = Field(min_length=1)
+
+    # AI must surface gaps in the source documents instead of filling them
+    # with assumed dimensions, counts, specifications, or quantities.
+    clarifications: List[str] = Field(default_factory=list)

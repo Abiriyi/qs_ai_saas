@@ -2,6 +2,7 @@
 import os
 import re
 import logging
+from datetime import date
 
 import pandas as pd
 
@@ -16,13 +17,16 @@ def get_rate_from_ai(element, description, unit, location="local"):
     a local rate library when AI pricing is unavailable.
     """
     prompt = f"""
-    You are a professional Quantity Surveyor familiar with {location} construction market rates.
-    Provide a realistic unit rate for the following BoQ item:
-    Element: {element}
-    Description: {description}
-    Unit: {unit}
-    Output ONLY the number without currency symbol or extra text.
-    """
+You are a Nigerian construction Quantity Surveyor pricing a measured BESMM4R BoQ item.
+Return one indicative current-market unit rate in Nigerian naira (NGN) for {location}, as of {date.today().isoformat()}.
+Price only the work described, with the supplied unit and specification. Include the ordinary labour, materials, plant, wastage, overhead and profit normally included in that unit rate under the stated measurement basis; do not add work measured elsewhere. If a material specification is absent, use a cautious market estimate for the described work and do not pretend the specification is known.
+
+Element: {element}
+Full description: {description}
+Unit: {unit}
+
+Output ONLY a positive numeric rate, without currency symbol, range, thousands separator, or explanation. Do not use a rate library, template, cached value, or fallback.
+"""
 
     client, model = get_ai_client_and_model()
     if client is None:
@@ -35,7 +39,7 @@ def get_rate_from_ai(element, description, unit, location="local"):
         response = client.chat.completions.create(
             model=model,
             messages=[
-                {"role": "system", "content": "You are a helpful QS assistant providing accurate construction unit rates."},
+                {"role": "system", "content": "You are a careful Nigerian quantity surveyor. Return only the requested AI-estimated numeric unit rate."},
                 {"role": "user", "content": prompt}
             ],
             temperature=0.2

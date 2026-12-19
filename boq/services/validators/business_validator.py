@@ -84,6 +84,12 @@ class BusinessValidator:
                         f'Item "{item.item_no}" '
                         "has an empty description."
                     )
+                elif len(item.description.strip()) < 35:
+                    report.warnings.append(
+                        f'Item "{item.item_no}" has a short description; '
+                        "check that the BESMM4R work, material, size/grade, "
+                        "finish, and location particulars are stated where applicable."
+                    )
 
                 # -------------------------
                 # Quantity

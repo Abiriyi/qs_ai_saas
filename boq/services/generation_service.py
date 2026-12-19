@@ -164,6 +164,7 @@ class BoQGenerationService:
                 "valid": validation_report.valid,
                 "errors": list(validation_report.errors),
                 "warnings": list(validation_report.warnings),
+                "clarifications": list(validated_schema.clarifications),
             },
         )
 
@@ -225,6 +226,7 @@ class BoQGenerationService:
             "confidence_score": result.confidence_report.overall_score,
             "errors": list(result.validation_report.errors),
             "warnings": list(result.validation_report.warnings),
+            "clarifications": list(result.raw_ai_json.get("clarifications", [])),
         }
 
         logger.info(

@@ -42,7 +42,12 @@ class PricingPipeline:
         element = item.get("element") or item.get("description") or ""
         description = item.get("description") or element
         unit = item.get("unit") or ""
-        location = item.get("location") or "Kaduna"
+        location = item.get("location") or getattr(self.project, "location", None)
+        if not location:
+            # The project model has no dedicated location field yet. Use its
+            # description when present and otherwise ask for a Nigeria-wide
+            # indicative rate instead of silently assuming Kaduna.
+            location = getattr(self.project, "description", None) or "Nigeria (location not specified)"
 
         ai_rate = get_rate_from_ai(element, description, unit, location)
         if ai_rate is not None:

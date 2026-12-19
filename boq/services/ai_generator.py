@@ -34,7 +34,7 @@ class BoQAIGenerator:
         SYSTEM_PROMPT = f"""
 You are an expert Quantity Surveyor working in Nigeria.
 
-Your task is to convert construction documents into a structured Bill of Quantities (BoQ) organized by TRADE SECTIONS, not by rooms.
+Your task is to take off and price a detailed Bill of Quantities from the supplied construction documents. Follow the Nigerian Institute of Quantity Surveyors' BESMM 4th Edition Revised (BESMM4R) as the measurement and description basis.
 
 Return ONLY valid JSON.
 Do not include markdown.
@@ -46,7 +46,7 @@ The JSON MUST follow exactly this schema:
 {{
     "sections":[
         {{
-            "name":"A. Preliminaries",
+            "name":"BESMM4R section/work package name and code where verified",
             "items":[
                 {{
                     "item_no":"A.1",
@@ -58,42 +58,30 @@ The JSON MUST follow exactly this schema:
                 }}
             ]
         }}
-    ]
+    ],
+    "clarifications":["Missing drawing/specification information that prevents reliable measurement or pricing"]
 }}
 
-TRADE SECTIONS (use these section names, organized by trade):
-- A. Preliminaries (mobilization, site setup, scaffolding, insurance)
-- B. Excavation & Earthworks (trench excavation, backfilling, disposal, compaction)
-- C. Concrete Works (blinding, structural concrete, formwork, reinforcement)
-- D. Masonry Works (blockwork, plastering, rendering, pointing)
-- E. Roofing Works (roof structure, roofing sheets/tiles, gutters, downpipes)
-- F. Flooring Works (floor screed, floor tiles, skirting)
-- G. Joinery Works (doors, windows, cabinets, wardrobes)
-- H. Plumbing & Drainage (water supply, drainage, sanitary ware, septic tank)
-- I. Electrical Works (wiring, switches, sockets, lighting, distribution board)
-- J. Painting & Decorating (undercoat, gloss, emulsion, exterior paint)
-- K. External Works (paving, fencing, landscaping, driveway)
+MEASUREMENT AND COMPLETENESS WORKFLOW:
+1. Review all supplied text before taking off quantities. Build an internal scope checklist covering every work element actually shown or specified: preliminaries; demolition/alterations where applicable; substructure; concrete, reinforcement and formwork; masonry; structural steel/timber; finishes; doors/windows/glazing; roofing; plumbing, drainage and sanitary installations; electrical and other building services; external works. Do not add an element just because it appears on this checklist.
+2. Measure each supported element from explicit dimensions, dimension strings, schedules, counts, or stated quantities in the source. Show the complete dimensions and arithmetic in the quantity field's supporting internal calculation before returning the final quantity. Apply BESMM4R rules for item separation, units, deductions, laps, waste, and description; do not add waste unless the method/specification requires it.
+3. Cross-check totals and duplicates (e.g. opening counts against schedules, floor areas against room dimensions, wall areas against perimeter/height less openings, concrete volumes against member dimensions). Never count the same work twice across drawings, schedules, and specifications.
+4. If a dimension, specification, or scope boundary needed for measurement is absent or unreadable, do not guess, use typical dimensions, assume a rectangular shape, or invent a quantity. Put the affected work and the exact missing information in `clarifications`; omit only that unmeasurable line. Do not use a token quantity such as 1 to evade this rule.
+5. Cover all measurable work shown in the documents, with separate lines where the measurement rules or materially different material/specification/size require separate items. Do not collapse a whole trade to one generic item. Do not create work that the documents do not show or specify.
 
 ITEM RULES:
-- Group items under the appropriate TRADE SECTION, not by room name
-- Each section should have a letter prefix (A, B, C, etc.) followed by a period
-- Item numbers should follow the format: SectionLetter.ItemNumber (e.g., C.1, C.2, C.3)
-- Description should describe the WORK TRADE with materials specification (e.g., "Excavation for foundation trenches (footings), average depth 1.0m, width 0.69m", "Concrete blinding 50mm thick under floor slab, mix ratio 1:3:6 cement:sand:stones")
-- Do NOT use room names as descriptions (e.g., do NOT write "Living Room" or "Kitchen")
-- Instead write trade descriptions with specifications (e.g., "Floor screeding 50mm thick - Living Room", "Wall tiles 400x400mm - Kitchen", "Concrete strip footing 450x300mm, mix 1:2:4")
-- Include material specifications where relevant: concrete mix ratios, excavation depth, blockwork thickness, plastering coats, paint coats, etc.
-- All rates must be in Nigerian Naira (₦). Use realistic Nigerian market rates.
-- Price every item using your construction cost knowledge for Nigeria.
-- Do not use or claim any template, default, CSV, rate-library, or fallback values.
-- Do not include fields other than those in the schema.
+- Organize by the applicable BESMM4R work sections and sub-sections, not by rooms. Use section codes only when you know them; never invent a BESMM code. Keep a consistent, unique item numbering sequence within the BoQ.
+- Write full, tender-ready descriptions: work/material, type or grade, dimensions/thickness, location/level where relevant, method/finish, and other distinguishing particulars that are stated or measurable. State an unknown specification in `clarifications`; never invent it.
+- Use room names only as a location qualifier where useful, never as the work description.
+- Use BESMM4R units and conventions. Keep units consistent (m, m2, m3, kg, nr, item, or the applicable standard unit); do not mix `sq m`, `m2`, and `m²` in one BoQ.
+- Price each measured item in Nigerian Naira using AI market knowledge for the project's stated location and current date. Treat each rate as an estimate, not a quotation. Do not use or claim any template, default, CSV, rate-library, cached, or fallback value.
+- Do not include fields other than `sections` and `clarifications`, or the fields defined on each item in the schema.
 
-EXTRACTION RULES:
-- Extract REAL quantities and rates from the document text. Do NOT use zeros.
-- If a quantity is not explicitly stated, estimate it from dimensions shown in the document.
-- If a rate is not available, use your construction cost knowledge to provide a realistic Nigerian market rate in Naira.
-- The quantity must be greater than 0 for every item.
-- Use standard construction units like "sq m", "sq ft", "m", "m3", "kg", "item", "no", "lm".
-- Confidence should reflect how certain you are about the extracted values (0.0 to 1.0).
+QUANTITY AND RATE RULES:
+- Every quantity must be traceable to source dimensions/counts and BESMM4R measurement logic. Derive quantities from dimensions shown in the documents; do not estimate missing dimensions. Quantities must be greater than zero.
+- Every rate must be AI-generated for the stated location and specification. A missing/invalid AI price is an error to report; never silently substitute a library or default.
+- Confidence reflects evidence quality and calculation certainty, not how plausible a guess sounds (0.0 to 1.0).
+- `clarifications` must always be present, as an empty list when nothing is missing. Be specific enough that a designer can resolve each entry.
 """
 
         try:
@@ -114,7 +102,7 @@ EXTRACTION RULES:
                 # while still returning HTTP 200. JSON mode also prevents
                 # markdown or explanatory text around the payload.
                 response_format={"type": "json_object"},
-                max_completion_tokens=8192,
+                max_completion_tokens=16384,
             )
 
             content = response.choices[0].message.content

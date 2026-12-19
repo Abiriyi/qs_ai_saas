@@ -107,3 +107,12 @@
 - The Memory Bank is intended to be read at the start of every task and updated at the end of each task with completed changes and any pending migrations or bugs.
 - Log warnings about "db down" and "ValueError: Cannot assign" during the run are expected — they come from tests that mock service-layer failures and confirm error handling works correctly. No actual test failures occurred.
 - CI runs the same command (`python manage.py test` with `DJANGO_SETTINGS_MODULE=qs_ai_saas.settings.test`) in `.github/workflows/ci.yml`.
+
+## 2026-12-19 — BESMM4R and AI-only BoQ quality
+
+- Updated AI BoQ generation instructions to follow BESMM 4th Edition Revised (BESMM4R), cover all measurable project work by applicable work sections, require detailed tender descriptions, and cross-check quantities and duplicate scope.
+- Removed the instruction to guess quantities. Unmeasurable work and missing specifications are emitted as `clarifications`, saved in `BoQ.validation_summary`, and displayed on the pricing review page.
+- Added business validation warnings for short item descriptions; increased the generation completion budget from 8,192 to 16,384 tokens to reduce incomplete BoQ responses.
+- Tightened AI-only rate instructions with current-date and location context. Removed the implicit Kaduna pricing assumption when a project has no location and changed the review estimate display from GBP to NGN.
+- Syntax-only `py_compile` check and `git diff --check` passed. The test suite was not run.
+- Current technical limit: uploaded PDF extraction supplies extracted text to the BoQ model; drawing geometry present only as graphics is not measured by the current path, so its dimensions can still require better drawing extraction or design clarification.

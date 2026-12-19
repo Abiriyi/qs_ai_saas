@@ -1398,3 +1398,20 @@ th {
 .summary-link:hover {
   color: var(--primary-strong);
 }
+.measurement-notes {
+  margin: 0 0 1rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid #e7b65a;
+  border-radius: 0.75rem;
+  background: #fff8e8;
+  color: #533c10;
+}
+
+.measurement-notes ul {
+  margin: 0.5rem 0 0;
+  padding-left: 1.25rem;
+}
+
+.measurement-notes li + li {
+  margin-top: 0.35rem;
+}

@@ -580,8 +580,9 @@ def project_pricing_review(request, pk):
                 review_summary[item.review_status] = review_summary.get(item.review_status, 0) + 1
 
     summary_total = boq.total_amount if boq else 0
-    summary_total_display = f"£{summary_total:,.2f}" if summary_total else "£0.00"
+    summary_total_display = f"₦{summary_total:,.2f}" if summary_total else "₦0.00"
     status_text = boq.status.replace("_", " ").title() if boq else "Pending"
+    validation_summary = getattr(boq, "validation_summary", {}) if boq else {}
 
     return render(
         request,
@@ -595,6 +596,8 @@ def project_pricing_review(request, pk):
             "summary_total_display": summary_total_display,
             "status_text": status_text,
             "review_summary": review_summary,
+            "boq_clarifications": validation_summary.get("clarifications", []),
+            "boq_warnings": validation_summary.get("warnings", []),
             "review_status_choices": BoQItemReviewStatus,
         },
     )
