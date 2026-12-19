@@ -2,11 +2,12 @@ from unittest.mock import Mock
 
 from rest_framework import serializers
 
-from boq.models import BoQ, BoQItem, BoQSection
+from boq.models import BoQ, BoQClarification, BoQItem, BoQSection
 
 
 class BoQItemSerializer(serializers.ModelSerializer):
     quantity = serializers.SerializerMethodField()
+    quantity_calculation = serializers.SerializerMethodField()
     rate = serializers.SerializerMethodField()
     amount = serializers.SerializerMethodField()
     confidence_score = serializers.SerializerMethodField()
@@ -25,6 +26,7 @@ class BoQItemSerializer(serializers.ModelSerializer):
             "description",
             "unit",
             "quantity",
+            "quantity_calculation",
             "rate",
             "amount",
             "confidence_score",
@@ -56,6 +58,12 @@ class BoQItemSerializer(serializers.ModelSerializer):
 
     def get_quantity(self, obj):
         return self._safe_float(getattr(obj, "quantity", None))
+
+    def get_quantity_calculation(self, obj):
+        value = getattr(obj, "quantity_calculation", None)
+        if value is None or isinstance(value, Mock):
+            return None
+        return str(value)
 
     def get_rate(self, obj):
         return self._safe_float(getattr(obj, "rate", None))
@@ -112,6 +120,33 @@ class BoQSectionSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+class BoQClarificationSerializer(serializers.ModelSerializer):
+    answered_by = serializers.SerializerMethodField()
+
+    class Meta:
+        model = BoQClarification
+        fields = [
+            "id",
+            "question",
+            "work_scope",
+            "source_reference",
+            "source_evidence",
+            "response",
+            "status",
+            "response_history",
+            "resolution_item_ids",
+            "processing_error",
+            "answered_by",
+            "answered_at",
+            "resolved_at",
+        ]
+        read_only_fields = fields
+
+    def get_answered_by(self, obj):
+        user = getattr(obj, "answered_by", None)
+        return str(user.id) if user is not None and getattr(user, "id", None) else None
+
+
 class BoQSerializer(serializers.ModelSerializer):
     project_id = serializers.SerializerMethodField()
     project_name = serializers.SerializerMethodField()
@@ -124,6 +159,7 @@ class BoQSerializer(serializers.ModelSerializer):
     approved_at = serializers.SerializerMethodField()
     updated_at = serializers.SerializerMethodField()
     sections = BoQSectionSerializer(many=True, read_only=True)
+    clarifications = BoQClarificationSerializer(many=True, read_only=True)
 
     class Meta:
         model = BoQ
@@ -146,6 +182,7 @@ class BoQSerializer(serializers.ModelSerializer):
             "is_frozen",
             "updated_at",
             "sections",
+            "clarifications",
         ]
         read_only_fields = fields
 

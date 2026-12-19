@@ -53,6 +53,7 @@ The JSON MUST follow exactly this schema:
                     "description":"Mobilization and demobilization of plant and equipment",
                     "unit":"item",
                     "source_reference":"Drawing A-101, page 2",
+                    "quantity_calculation":"1",
                     "quantity":1,
                     "rate":500000,
                     "confidence":0.8
@@ -60,7 +61,7 @@ The JSON MUST follow exactly this schema:
             ]
         }}
     ],
-    "clarifications":["Missing drawing/specification information that prevents reliable measurement or pricing"]
+    "clarifications":[{"question":"Confirm foundation trench depth","work_scope":"Foundation excavation","source_reference":"Drawing S-101, page 3","source_evidence":"Visible note: foundation trench width 600 mm; depth is not stated."}]
 }}
 
 MEASUREMENT AND COMPLETENESS WORKFLOW:
@@ -75,6 +76,7 @@ ITEM RULES:
 - Organize by the applicable BESMM4R work sections and sub-sections, not by rooms. Use section codes only when you know them; never invent a BESMM code. Keep a consistent, unique item numbering sequence within the BoQ.
 - Write full, tender-ready descriptions: work/material, type or grade, dimensions/thickness, location/level where relevant, method/finish, and other distinguishing particulars that are stated or measurable. State an unknown specification in `clarifications`; never invent it.
 - Set `source_reference` to the drawing/document number and page supporting the item whenever that information is available. Do not invent drawing numbers or page references; otherwise use null.
+- Set `quantity_calculation` to a numeric arithmetic expression that exactly produces the quantity in the stated unit. Use only numbers, parentheses, +, -, *, and /. Put units and dimension labels in the description, not inside the expression. Show deductions as subtraction. Never use an unexplained stated total as a formula; if the take-off cannot be expressed from supported dimensions/counts, omit that line and add a clarification.
 - Use room names only as a location qualifier where useful, never as the work description.
 - Use BESMM4R units and conventions. Keep units consistent (m, m2, m3, kg, nr, item, or the applicable standard unit); do not mix `sq m`, `m2`, and `m²` in one BoQ.
 - Price each measured item in Nigerian Naira using AI market knowledge for the project's stated location and current date. Treat each rate as an estimate, not a quotation. Do not use or claim any template, default, CSV, rate-library, cached, or fallback value.
@@ -85,6 +87,7 @@ QUANTITY AND RATE RULES:
 - Every rate must be AI-generated for the stated location and specification. A missing/invalid AI price is an error to report; never silently substitute a library or default.
 - Confidence reflects evidence quality and calculation certainty, not how plausible a guess sounds (0.0 to 1.0).
 - `clarifications` must always be present, as an empty list when nothing is missing. Be specific enough that a designer can resolve each entry.
+- For each clarification, include only the directly relevant visible source facts in `source_evidence` so a later targeted resolution does not need to regenerate unrelated BoQ items. Do not duplicate the entire drawing or document.
 """
 
         try:
@@ -143,4 +146,67 @@ QUANTITY AND RATE RULES:
                     item.pop("is_fallback", None)
                     item.pop("rate_source", None)
 
+        return data
+
+    def resolve_clarification(
+        self,
+        *,
+        question,
+        work_scope,
+        source_reference,
+        source_evidence,
+        response,
+        existing_item_numbers,
+    ):
+        """Generate only the BoQ lines supported by one answered clarification."""
+        system_prompt = """You are a Nigerian Quantity Surveyor resolving one BoQ measurement clarification under BESMM4R.
+Use only the clarification question, scope, source reference, relevant source evidence, and QS response supplied below. Do not revise or add unrelated work. Do not invent dimensions, specifications, or quantities. If the answer still lacks information needed to measure, return no item for that work and ask a precise follow-up question.
+
+Return only JSON in this shape:
+{"items":[{"section_name":"BESMM4R work section","item_no":"unique item number","description":"full tender-ready description","unit":"BESMM4R unit","source_reference":"source document/page or null","quantity_calculation":"numeric expression using only numbers and + - * / parentheses","quantity":1,"rate":1,"confidence":0.8}],"follow_up_questions":[]}
+The arithmetic expression must evaluate exactly to quantity when rounded to 3 decimal places. Rates must be positive AI-generated Nigerian Naira unit rates. Each item must be supported by the supplied answer. Do not use libraries, cached rates, defaults, or fallback values. Use no fields other than those shown.
+"""
+        user_prompt = json.dumps(
+            {
+                "clarification_question": question,
+                "work_scope": work_scope,
+                "source_reference": source_reference,
+                "source_evidence": source_evidence,
+                "quantity_surveyor_response": response,
+                "existing_item_numbers_to_avoid": existing_item_numbers,
+            },
+            ensure_ascii=False,
+        )
+        try:
+            completion = self.client.chat.completions.create(
+                model=self.model,
+                messages=[
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_prompt},
+                ],
+                response_format={"type": "json_object"},
+                max_completion_tokens=8192,
+                temperature=0,
+            )
+        except Exception as exc:
+            logger.exception("AI clarification resolution failed")
+            raise RuntimeError(f"AI clarification resolution failed: {exc}") from exc
+
+        content = completion.choices[0].message.content
+        if not content:
+            raise ValueError("AI returned an empty clarification resolution.")
+        if completion.choices[0].finish_reason == "length":
+            raise ValueError("AI clarification resolution was truncated.")
+        try:
+            data = json.loads(content)
+        except (json.JSONDecodeError, TypeError) as exc:
+            raise ValueError(f"AI returned invalid clarification JSON: {exc}") from exc
+        if (
+            not isinstance(data, dict)
+            or not isinstance(data.get("items"), list)
+            or not isinstance(data.get("follow_up_questions", []), list)
+        ):
+            raise ValueError(
+                "AI clarification resolution must contain items and follow_up_questions lists."
+            )
         return data

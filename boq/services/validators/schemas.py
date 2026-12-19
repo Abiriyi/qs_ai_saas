@@ -29,6 +29,12 @@ class BoQItemSchema(BaseModel):
         description="Drawing number and page, or document/page reference supporting this item.",
     )
 
+    quantity_calculation: str | None = Field(
+        default=None,
+        max_length=2000,
+        description="Numeric arithmetic expression that produces the reported quantity.",
+    )
+
     quantity: float = Field(gt=0)
 
     rate: float = Field(gt=0)
@@ -52,6 +58,15 @@ class BoQSectionSchema(BaseModel):
     items: List[BoQItemSchema] = Field(min_length=1)
 
 
+class BoQClarificationSchema(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    question: str = Field(min_length=1, max_length=2000)
+    work_scope: str = Field(default="", max_length=2000)
+    source_reference: str | None = Field(default=None, max_length=1000)
+    source_evidence: str = Field(default="", max_length=8000)
+
+
 class BoQSchema(BaseModel):
     """
     Root schema returned by the AI.
@@ -63,4 +78,4 @@ class BoQSchema(BaseModel):
 
     # AI must surface gaps in the source documents instead of filling them
     # with assumed dimensions, counts, specifications, or quantities.
-    clarifications: List[str] = Field(default_factory=list)
+    clarifications: List[BoQClarificationSchema] = Field(default_factory=list)

@@ -1,11 +1,16 @@
 import logging
 from dataclasses import dataclass, field
+from decimal import Decimal, InvalidOperation
 
 from boq.services.validators.schemas import (
     BoQSchema,
 )
 
 from boq.constants.units import VALID_UNITS
+from boq.services.quantity_calculation import (
+    QuantityCalculationError,
+    evaluate_quantity_calculation,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -101,6 +106,28 @@ class BusinessValidator:
                         f'Item "{item.item_no}" '
                         "has zero or negative quantity."
                     )
+
+                calculation = getattr(item, "quantity_calculation", None)
+                if not calculation:
+                    report.errors.append(
+                        f'Item "{item.item_no}" has no auditable quantity calculation.'
+                    )
+                else:
+                    try:
+                        calculated_quantity = evaluate_quantity_calculation(calculation)
+                        reported_quantity = Decimal(str(item.quantity)).quantize(
+                            Decimal("0.001")
+                        )
+                        if calculated_quantity.quantize(Decimal("0.001")) != reported_quantity:
+                            report.errors.append(
+                                f'Item "{item.item_no}" reports quantity '
+                                f"{reported_quantity}, but its calculation evaluates to "
+                                f"{calculated_quantity.quantize(Decimal('0.001'))}."
+                            )
+                    except (QuantityCalculationError, InvalidOperation, ValueError) as exc:
+                        report.errors.append(
+                            f'Item "{item.item_no}" has an invalid quantity calculation: {exc}'
+                        )
 
                 # -------------------------
                 # Unit

@@ -9,10 +9,11 @@ from django.core.cache import cache
 from django.db import connections
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 
-from boq.models import BoQ, BoQItem, BoQItemReviewStatus
+from boq.models import BoQ, BoQClarification, BoQItem, BoQItemReviewStatus, BoQStatus
 from boq.services.workflow import BoQWorkflowError, BoQWorkflowService
-from boq.tasks import finish_ai_boq_task
+from boq.tasks import finish_ai_boq_task, resolve_boq_clarification_task
 from core.forms import OrganizationSignupForm, ProjectIntakeForm, UserLoginForm
 from core.ratelimit import (
     LOGIN_PER_EMAIL_LIMIT,
@@ -500,12 +501,81 @@ def project_pricing_review(request, pk):
 
     boq = (
         project.boqs.select_related("project")
-        .prefetch_related("sections__items")
+        .prefetch_related("sections__items", "clarifications")
         .order_by("-updated_at")
         .first()
     )
 
     if request.method == "POST" and boq:
+        clarification_id = request.POST.get("clarification_id")
+        clarification_response = (
+            request.POST.get("clarification_response") or ""
+        ).strip()
+        if clarification_id:
+            clarification = BoQClarification.objects.filter(
+                organization=request.user.organization,
+                boq=boq,
+                pk=clarification_id,
+            ).first()
+            if clarification is None:
+                messages.error(request, "Clarification not found.")
+            elif not clarification_response:
+                messages.error(request, "Enter the missing dimension or specification before submitting.")
+            elif boq.is_frozen or boq.status not in {BoQStatus.DRAFT, BoQStatus.REVIEW_PENDING}:
+                messages.error(request, "This BoQ is locked. Create a new BoQ revision before resolving clarifications.")
+            elif clarification.status in {
+                BoQClarification.Status.PROCESSING,
+                BoQClarification.Status.RESOLVED,
+            }:
+                messages.info(request, "This clarification is already processing or resolved.")
+            else:
+                history = list(clarification.response_history or [])
+                history.append(
+                    {
+                        "question": clarification.question,
+                        "response": clarification_response,
+                        "answered_by": str(request.user.id),
+                        "submitted_at": timezone.now().isoformat(),
+                    }
+                )
+                clarification.response = clarification_response
+                clarification.response_history = history
+                clarification.status = BoQClarification.Status.PROCESSING
+                clarification.processing_error = ""
+                clarification.answered_by = request.user
+                clarification.answered_at = timezone.now()
+                clarification.save(
+                    update_fields=[
+                        "response",
+                        "response_history",
+                        "status",
+                        "processing_error",
+                        "answered_by",
+                        "answered_at",
+                        "updated_at",
+                    ]
+                )
+                try:
+                    resolve_boq_clarification_task.delay(
+                        clarification_id=str(clarification.id),
+                        org_id=str(request.user.organization_id),
+                    )
+                    messages.success(
+                        request,
+                        "Answer submitted. AI is measuring and pricing only the affected work for QS review.",
+                    )
+                except Exception as exc:
+                    clarification.status = BoQClarification.Status.FAILED
+                    clarification.processing_error = f"Could not queue AI resolution: {exc}"
+                    clarification.save(
+                        update_fields=["status", "processing_error", "updated_at"]
+                    )
+                    messages.error(
+                        request,
+                        "The answer was saved, but AI resolution could not be queued. You can retry it.",
+                    )
+            return redirect("project_pricing_review", pk=project.pk)
+
         item_id = request.POST.get("item_id")
         item_action = request.POST.get("item_action")
         item_reason = (request.POST.get("item_reason") or "").strip()
@@ -579,6 +649,11 @@ def project_pricing_review(request, pk):
             for item in section.items.all():
                 review_summary[item.review_status] = review_summary.get(item.review_status, 0) + 1
 
+    clarification_records = list(boq.clarifications.all()) if boq else []
+    legacy_clarifications = []
+    if boq and not clarification_records:
+        legacy_clarifications = (boq.validation_summary or {}).get("clarifications", [])
+
     summary_total = boq.total_amount if boq else 0
     summary_total_display = f"₦{summary_total:,.2f}" if summary_total else "₦0.00"
     status_text = boq.status.replace("_", " ").title() if boq else "Pending"
@@ -596,7 +671,8 @@ def project_pricing_review(request, pk):
             "summary_total_display": summary_total_display,
             "status_text": status_text,
             "review_summary": review_summary,
-            "boq_clarifications": validation_summary.get("clarifications", []),
+            "boq_clarifications": clarification_records,
+            "legacy_clarifications": legacy_clarifications,
             "boq_warnings": validation_summary.get("warnings", []),
             "review_status_choices": BoQItemReviewStatus,
         },

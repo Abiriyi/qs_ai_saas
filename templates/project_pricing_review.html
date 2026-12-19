@@ -39,9 +39,52 @@
 
         {% if boq_clarifications %}
           <div class="measurement-notes" role="status">
+            <strong>Measurement clarifications</strong>
+            {% for clarification in boq_clarifications %}
+              <div class="clarification-card">
+                <p><strong>{{ clarification.question }}</strong></p>
+                {% if clarification.work_scope %}<p>Work: {{ clarification.work_scope }}</p>{% endif %}
+                {% if clarification.source_reference %}<p>Source: {{ clarification.source_reference }}</p>{% endif %}
+                {% if clarification.source_evidence %}
+                  <details>
+                    <summary>Relevant drawing evidence</summary>
+                    <p>{{ clarification.source_evidence }}</p>
+                  </details>
+                {% endif %}
+                <p>Status: {{ clarification.get_status_display }}</p>
+                {% if clarification.response %}<p>Latest answer: {{ clarification.response }}</p>{% endif %}
+                {% if clarification.processing_error %}<p class="clarification-error">{{ clarification.processing_error }}</p>{% endif %}
+                {% if clarification.response_history %}
+                  <details>
+                    <summary>Answer history ({{ clarification.response_history|length }})</summary>
+                    <ol>
+                      {% for entry in clarification.response_history %}
+                        <li>{{ entry.response }} <small>({{ entry.submitted_at }})</small></li>
+                      {% endfor %}
+                    </ol>
+                  </details>
+                {% endif %}
+                {% if clarification.status != "processing" and clarification.status != "resolved" and not boq.is_frozen and boq.status != "approved" and boq.status != "sealed" %}
+                  <form method="post" class="clarification-response-form">
+                    {% csrf_token %}
+                    <input type="hidden" name="clarification_id" value="{{ clarification.id }}" />
+                    <label class="field">
+                      <span>QS response or missing dimension/specification</span>
+                      <textarea name="clarification_response" rows="3" required>{{ clarification.response }}</textarea>
+                    </label>
+                    <button type="submit" class="btn btn-mini btn-primary">Submit answer for AI take-off</button>
+                  </form>
+                {% endif %}
+              </div>
+            {% endfor %}
+          </div>
+        {% endif %}
+
+        {% if legacy_clarifications %}
+          <div class="measurement-notes" role="status">
             <strong>Information needed for reliable measurement</strong>
             <ul>
-              {% for clarification in boq_clarifications %}
+              {% for clarification in legacy_clarifications %}
                 <li>{{ clarification }}</li>
               {% endfor %}
             </ul>
@@ -84,6 +127,7 @@
                       <th>Drawing / page</th>
                       <th>Unit</th>
                       <th>Qty</th>
+                      <th>Take-off calculation</th>
                       <th>Rate</th>
                       <th>Amount</th>
                       <th>Confidence</th>
@@ -105,6 +149,7 @@
                         <td>{{ item.source_reference|default:"—" }}</td>
                         <td>{{ item.unit }}</td>
                         <td>{{ item.quantity }}</td>
+                        <td><code>{{ item.quantity_calculation|default:"Not recorded" }}</code></td>
                         <td>₦{{ item.rate }}</td>
                         <td>₦{{ item.amount }}</td>
                         <td>

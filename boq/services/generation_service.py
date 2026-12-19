@@ -177,7 +177,10 @@ class BoQGenerationService:
                 "valid": validation_report.valid,
                 "errors": list(validation_report.errors),
                 "warnings": list(validation_report.warnings),
-                "clarifications": list(validated_schema.clarifications),
+                "clarifications": [
+                    clarification.model_dump()
+                    for clarification in validated_schema.clarifications
+                ],
             },
         )
 

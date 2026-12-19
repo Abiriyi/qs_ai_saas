@@ -124,3 +124,11 @@
 - Added `source_reference` to AI BoQ items, persisted it to the existing `BoQItem.source_reference` field, and displayed drawing/page references in the QS review table.
 - Added `GROQ_VISION_MODEL` and `BOQ_VISION_MAX_PAGES` settings and documented the Groq image-processing disclosure next to the generate action.
 - Syntax-only `py_compile` and `git diff --check` passed. No Groq API request or test suite run was performed.
+
+## 2026-12-19 — Auditable take-offs and clarification response flow
+
+- Added `BoQItem.quantity_calculation` and deterministic safe arithmetic evaluation. AI BoQ generation now fails validation when a take-off formula is missing, invalid, or does not equal the reported quantity rounded to 0.001. Quantity edits through the BoQ API clear stale formulas or validate a replacement.
+- Added `BoQClarification` records with question, work scope, source reference/evidence, QS response history, status, and resolution item IDs. AI generation persists structured clarification records.
+- Added an async, targeted clarification resolver: it uses only the clarification, relevant source evidence, and QS answer; validates every new item/formula/number; appends only the affected items, records audit metadata, recalculates the BoQ total, and returns the items to QS review. Insufficient answers produce follow-up questions.
+- Added answer forms/status/history to the BoQ review screen and read-only API serialization for calculations and clarification records.
+- Added migrations `0007` and `0008`. `makemigrations --check --dry-run`, Django system checks, review-template compilation, `py_compile`, and `git diff --check` passed. The test suite was not run, and database migrations were not applied.

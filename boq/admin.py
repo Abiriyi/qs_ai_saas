@@ -1,7 +1,7 @@
 # boq/admin.py
 from django.contrib import admin
 
-from boq.models import BoQ, BoQItem, BoQSection
+from boq.models import BoQ, BoQClarification, BoQItem, BoQSection
 from core.admin import TenantAdmin
 
 
@@ -52,4 +52,19 @@ class BoQItemAdmin(TenantAdmin):
     list_filter = ("review_status", "unit", "is_ai_generated")
     search_fields = ("item_no", "description", "section__name")
     list_select_related = ("section",)
+
+
+@admin.register(BoQClarification)
+class BoQClarificationAdmin(TenantAdmin):
+    list_display = ("question", "boq", "status", "answered_by", "updated_at")
+    list_filter = ("status",)
+    search_fields = ("question", "work_scope", "source_reference", "response")
+    list_select_related = ("boq", "answered_by")
+    readonly_fields = (
+        "id",
+        "response_history",
+        "resolution_item_ids",
+        "created_at",
+        "updated_at",
+    )
 

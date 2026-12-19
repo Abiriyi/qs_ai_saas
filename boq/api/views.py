@@ -12,6 +12,10 @@ from boq.api.permissions import CanManageBoQ
 from django.utils import timezone
 
 from boq.models import BoQ, BoQItem, BoQItemReviewStatus, BoQSection, BoQStatus
+from boq.services.quantity_calculation import (
+    QuantityCalculationError,
+    evaluate_quantity_calculation,
+)
 from boq.services.workflow import BoQWorkflowError, BoQWorkflowService
 from boq.tasks import finish_ai_boq_task
 from core.drf import TenantAPIViewMixin
@@ -82,7 +86,7 @@ class BoQListView(TenantAPIViewMixin, APIView):
 
         if is_django_queryset:
             queryset = queryset.select_related("project", "reviewed_by", "approved_by")
-            queryset = queryset.prefetch_related("sections__items")
+            queryset = queryset.prefetch_related("sections__items", "clarifications")
 
         project_id = request.query_params.get("project_id")
         if is_django_queryset:
@@ -156,7 +160,7 @@ class BoQDetailView(TenantAPIViewMixin, APIView):
 
         if is_django_queryset:
             queryset = queryset.select_related("project", "reviewed_by", "approved_by")
-            queryset = queryset.prefetch_related("sections__items")
+            queryset = queryset.prefetch_related("sections__items", "clarifications")
 
         if hasattr(queryset, "get") and callable(getattr(queryset, "get")):
             try:
@@ -409,12 +413,27 @@ class BoQItemListView(TenantAPIViewMixin, APIView):
         except InvalidOperation:
             return Response({"error": "quantity and rate must be numeric"}, status=status.HTTP_400_BAD_REQUEST)
 
+        quantity_calculation = str(request.data.get("quantity_calculation") or "").strip()
+        if quantity_calculation:
+            try:
+                calculated = evaluate_quantity_calculation(quantity_calculation).quantize(
+                    Decimal("0.001")
+                )
+            except QuantityCalculationError as exc:
+                return Response({"error": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+            if calculated != quantity.quantize(Decimal("0.001")):
+                return Response(
+                    {"error": f"quantity_calculation evaluates to {calculated}, not {quantity}."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
         item = BoQItem.objects.create(
             organization=request.user.organization,
             section=section,
             item_no=str(request.data.get("item_no")).strip(),
             description=str(request.data.get("description")).strip(),
             unit=str(request.data.get("unit")).strip(),
+            quantity_calculation=quantity_calculation,
             quantity=quantity,
             rate=rate,
             amount=quantity * rate,
@@ -467,18 +486,23 @@ class BoQItemDetailView(TenantAPIViewMixin, APIView):
 
         is_edit = any(
             field in request.data
-            for field in ["item_no", "description", "unit", "source_reference", "quantity", "rate", "confidence_score"]
+            for field in ["item_no", "description", "unit", "source_reference", "quantity_calculation", "quantity", "rate", "confidence_score"]
         )
 
-        for field in ["item_no", "description", "unit", "source_reference"]:
+        for field in ["item_no", "description", "unit", "source_reference", "quantity_calculation"]:
             if field in request.data:
-                setattr(item, field, str(request.data.get(field)).strip())
+                value = request.data.get(field)
+                setattr(item, field, str(value or "").strip())
 
         if "quantity" in request.data:
             try:
                 item.quantity = Decimal(str(request.data.get("quantity")))
             except InvalidOperation:
                 return Response({"error": "quantity must be numeric"}, status=status.HTTP_400_BAD_REQUEST)
+            if "quantity_calculation" not in request.data:
+                # Never leave an old take-off expression attached to a changed
+                # quantity. A reviewer can supply the updated calculation.
+                item.quantity_calculation = ""
 
         if "rate" in request.data:
             try:
@@ -491,6 +515,19 @@ class BoQItemDetailView(TenantAPIViewMixin, APIView):
                 item.confidence_score = float(request.data.get("confidence_score"))
             except (TypeError, ValueError):
                 return Response({"error": "confidence_score must be numeric"}, status=status.HTTP_400_BAD_REQUEST)
+
+        if item.quantity_calculation:
+            try:
+                calculated = evaluate_quantity_calculation(
+                    item.quantity_calculation
+                ).quantize(Decimal("0.001"))
+            except QuantityCalculationError as exc:
+                return Response({"error": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+            if calculated != Decimal(str(item.quantity)).quantize(Decimal("0.001")):
+                return Response(
+                    {"error": f"quantity_calculation evaluates to {calculated}, not {item.quantity}."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
 
         if is_edit:
             item.last_edited_by = request.user

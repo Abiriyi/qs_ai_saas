@@ -1,6 +1,6 @@
 from decimal import Decimal
 
-from boq.models import BoQ, BoQSection, BoQItem, BoQStatus
+from boq.models import BoQ, BoQSection, BoQItem, BoQStatus, BoQClarification
 
 
 def build_boq_from_engine(
@@ -49,6 +49,7 @@ def build_boq_from_engine(
                 description=item["description"],
                 unit=item["unit"],
                 source_reference=item.get("source_reference"),
+                quantity_calculation=item.get("quantity_calculation") or "",
                 quantity=Decimal(str(item["quantity"])),
                 rate=Decimal(str(item["rate"])),
                 confidence_score=item.get("confidence", 0),
@@ -58,6 +59,20 @@ def build_boq_from_engine(
             )
             # BoQItem.save() has already computed ``amount = quantity * rate``.
             total_amount += boq_item.amount
+
+    for clarification in data.get("clarifications", []):
+        if isinstance(clarification, str):
+            clarification = {"question": clarification}
+        if not isinstance(clarification, dict) or not clarification.get("question"):
+            continue
+        BoQClarification.objects.create(
+            boq=boq,
+            question=clarification["question"],
+            work_scope=clarification.get("work_scope", ""),
+            source_reference=clarification.get("source_reference") or "",
+            source_evidence=clarification.get("source_evidence", ""),
+            organization=project.organization,
+        )
 
     # Keep the denormalised BoQ total in sync with its line items so the
     # pricing-review screen shows the real value instead of the default 0.

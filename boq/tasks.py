@@ -3,6 +3,8 @@ import logging
 from celery import shared_task
 
 from boq.services.generation_service import BoQGenerationService
+from boq.models import BoQClarification
+from boq.services.clarification_service import BoQClarificationService
 from core.tasks import TenantAwareTask
 from projects.models import Project
 from users.models import User
@@ -50,4 +52,38 @@ def finish_ai_boq_task(
         result,
     )
 
+    return result
+
+
+@shared_task(
+    bind=True,
+    base=TenantAwareTask,
+    autoretry_for=(Exception,),
+    retry_backoff=60,
+    max_retries=5,
+)
+def resolve_boq_clarification_task(self, *, clarification_id, org_id=None):
+    clarification = BoQClarification.objects.select_related("boq", "answered_by").get(
+        id=clarification_id
+    )
+    if clarification.status == BoQClarification.Status.RESOLVED:
+        return {"status": clarification.status, "items": clarification.resolution_item_ids}
+
+    clarification.status = BoQClarification.Status.PROCESSING
+    clarification.processing_error = ""
+    clarification.save(update_fields=["status", "processing_error", "updated_at"])
+    try:
+        result = BoQClarificationService.resolve(clarification_id)
+    except Exception as exc:
+        clarification.status = BoQClarification.Status.FAILED
+        clarification.processing_error = str(exc)
+        clarification.save(update_fields=["status", "processing_error", "updated_at"])
+        logger.exception("BoQ clarification resolution failed: %s", clarification_id)
+        raise
+
+    logger.info(
+        "BoQ clarification %s resolved with result %s",
+        clarification_id,
+        result,
+    )
     return result

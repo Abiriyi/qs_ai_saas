@@ -201,6 +201,10 @@ class BoQItem(BaseTenantModel):
 
     quantity = models.DecimalField(max_digits=12, decimal_places=3)
 
+    # Human-readable arithmetic used for the measured quantity, e.g.
+    # ``(2 * 5.4 * 3.0) - (2 * 0.9 * 2.1)``.
+    quantity_calculation = models.TextField(blank=True, default="")
+
     rate = models.DecimalField(max_digits=12, decimal_places=2)
 
     amount = models.DecimalField(max_digits=15, decimal_places=2)
@@ -291,3 +295,47 @@ class BoQSection(BaseTenantModel):
 
     def __str__(self):
         return self.name
+
+
+class BoQClarification(BaseTenantModel):
+    class Status(models.TextChoices):
+        PENDING = ("pending", "Pending")
+        PROCESSING = ("processing", "Processing")
+        FAILED = ("failed", "Failed")
+        RESOLVED = ("resolved", "Resolved")
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    boq = models.ForeignKey(
+        BoQ,
+        on_delete=models.CASCADE,
+        related_name="clarifications",
+    )
+    question = models.TextField()
+    work_scope = models.TextField(blank=True)
+    source_reference = models.TextField(blank=True)
+    source_evidence = models.TextField(blank=True)
+    response = models.TextField(blank=True)
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.PENDING,
+    )
+    response_history = models.JSONField(default=list, blank=True)
+    resolution_item_ids = models.JSONField(default=list, blank=True)
+    processing_error = models.TextField(blank=True)
+    answered_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="answered_boq_clarifications",
+    )
+    answered_at = models.DateTimeField(null=True, blank=True)
+    resolved_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at"]
+
+    def __str__(self):
+        return f"Clarification for {self.boq_id}: {self.question[:60]}"
