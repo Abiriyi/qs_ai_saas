@@ -139,3 +139,8 @@
 - Added a deterministic AI-vs-QS BoQ evaluation command and persisted `BoQEvaluationRun` records. It reports item coverage/matching, description similarity, quantity/rate/amount and total errors, plus take-off formula coverage/arithmetic accuracy and unmatched items. Added operating notes and limitations in `docs/BOQ_QUALITY_IMPROVEMENTS.md`.
 - Retained each Groq drawing crop and extracted data as `DrawingEvidence`, linked item/clarification evidence IDs through generation, API, and the review UI, and added an organization-scoped image route. Crop files are removed when evidence rows or source documents are deleted.
 - Added migration `0009_boqclarification_source_evidence_ids_and_more.py`. `makemigrations --check --dry-run`, `manage.py check`, template loading, `py_compile`, and `git diff --check` passed. Tests were not run, no Groq requests were made, and migrations were not applied.
+
+## 2026-12-21 — Drawing evidence storage filename limit
+
+- Increased `DrawingEvidence.image.max_length` from the Django default 100 characters to 512 so tenant/document UUID directories and collision suffixes fit. Added migration `0010_alter_drawingevidence_image.py`.
+- `makemigrations --check --dry-run`, Django system checks, and `git diff --check` passed. The failed Celery task exhausted retries before this fix; after deploying and migrating, BoQ generation must be queued again. Tests were not run.

@@ -368,7 +368,9 @@ class DrawingEvidence(BaseTenantModel):
     )
     page_number = models.PositiveIntegerField()
     region = models.CharField(max_length=30)
-    image = models.ImageField(upload_to=drawing_evidence_upload_path)
+    # Tenant and document UUIDs make the full stored path longer than the
+    # FileField default of 100 characters, especially with storage suffixes.
+    image = models.ImageField(upload_to=drawing_evidence_upload_path, max_length=512)
     extracted_data = models.JSONField(default=dict, blank=True)
     ai_model = models.CharField(max_length=100, blank=True)
 
