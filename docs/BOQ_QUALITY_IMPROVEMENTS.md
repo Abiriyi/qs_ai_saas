@@ -20,6 +20,6 @@ Matching is deterministic and greedy, using normalized descriptions, sections, i
 
 ## Retained drawing evidence
 
-Groq vision reads visible drawing text/dimensions from overlapping page regions. Each crop and its structured extraction are retained as `DrawingEvidence`; generated BoQ items and clarifications can reference those evidence IDs. The review page links an item to its crop through an authenticated, organization-scoped view. Evidence is regenerated on extraction and its image is removed when its evidence row or source document is deleted.
+Groq vision reads visible drawing text/dimensions from overlapping page regions. Each crop and its structured extraction are retained as `DrawingEvidence`; generated BoQ items and clarifications can reference those evidence IDs. The review page links an item to its crop through an authenticated, organization-scoped view. Completed page regions are reused on a task retry, and crop images are removed when their evidence rows or source documents are deleted.
 
 The visual extraction is evidence capture, not an independent quantity survey: the model can misread faint, rotated, dense, or low-resolution drawings. It is configured by `BOQ_VISION_MAX_PAGES`; each processed page retains four PNG crops, so storage grows with drawing page count. Check the cited crop and original drawing before relying on an extracted dimension.

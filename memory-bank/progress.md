@@ -144,3 +144,9 @@
 
 - Increased `DrawingEvidence.image.max_length` from the Django default 100 characters to 512 so tenant/document UUID directories and collision suffixes fit. Added migration `0010_alter_drawingevidence_image.py`.
 - `makemigrations --check --dry-run`, Django system checks, and `git diff --check` passed. The failed Celery task exhausted retries before this fix; after deploying and migrating, BoQ generation must be queued again. Tests were not run.
+
+## 2026-12-21 — Groq drawing response format recovery
+
+- Normalized unambiguous single-region and keyed-region JSON variants from Groq while preserving strict label matching for multi-image responses. Deterministic malformed-region responses now stop rather than trigger Celery's full-pipeline retry loop.
+- Reuses completed drawing evidence regions with the same vision model on retry, avoiding repeat Groq calls for pages already extracted before a later page failed.
+- `py_compile`, `manage.py check`, `makemigrations --check --dry-run`, and `git diff --check` passed. No API call or tests run.

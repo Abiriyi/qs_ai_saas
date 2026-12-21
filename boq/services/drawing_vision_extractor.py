@@ -15,6 +15,10 @@ from qs_ai_project.ai_provider import get_ai_client_and_model
 logger = logging.getLogger(__name__)
 
 
+class DrawingVisionResponseError(ValueError):
+    """The model returned JSON that cannot be tied safely to image regions."""
+
+
 class DrawingVisionExtractor:
     """Render drawing sheets into overlapping regions and read visible data.
 
@@ -122,11 +126,49 @@ Use empty strings and arrays when information is not present. Confidence is 0 to
             ) from exc
 
         extracted_regions = data.get("regions") if isinstance(data, dict) else None
+        if isinstance(extracted_regions, dict):
+            if isinstance(extracted_regions.get("region"), str):
+                extracted_regions = [extracted_regions]
+            elif all(
+                label in expected_regions and isinstance(value, dict)
+                for label, value in extracted_regions.items()
+            ):
+                extracted_regions = [
+                    {**value, "region": label}
+                    for label, value in extracted_regions.items()
+                ]
+            else:
+                extracted_regions = [extracted_regions]
+        if (
+            isinstance(extracted_regions, list)
+            and len(expected_regions) == 1
+            and len(extracted_regions) == 1
+            and isinstance(extracted_regions[0], dict)
+        ):
+            extracted_regions[0].setdefault("region", expected_regions[0])
         if not isinstance(extracted_regions, list):
-            raise ValueError(
-                f"Groq visual extraction for {filename}, page {page_number} "
-                "must contain a regions list."
-            )
+            # JSON mode sometimes omits the wrapper for a one-image request.
+            # Normalize only when the image-to-result mapping is unambiguous.
+            single_region = expected_regions[0] if len(expected_regions) == 1 else None
+            if isinstance(data, dict) and single_region:
+                if isinstance(data.get(single_region), dict):
+                    data[single_region].setdefault("region", single_region)
+                    extracted_regions = [data[single_region]]
+                elif data.get("region") == single_region:
+                    extracted_regions = [data]
+                elif any(
+                    key in data
+                    for key in ("drawing_metadata", "dimensions", "schedule_entries", "specifications", "clarifications")
+                ):
+                    data.setdefault("region", single_region)
+                    extracted_regions = [data]
+            if not isinstance(extracted_regions, list):
+                keys = sorted(str(key) for key in data) if isinstance(data, dict) else []
+                raise DrawingVisionResponseError(
+                    f"Groq visual extraction for {filename}, page {page_number} "
+                    f"did not return region results for {expected_regions}; "
+                    f"response keys were {keys}."
+                )
         by_label = {
             item.get("region"): item
             for item in extracted_regions
@@ -134,7 +176,7 @@ Use empty strings and arrays when information is not present. Confidence is 0 to
         }
         missing_regions = [label for label in expected_regions if label not in by_label]
         if missing_regions:
-            raise ValueError(
+            raise DrawingVisionResponseError(
                 f"Groq omitted region(s) {', '.join(missing_regions)} for "
                 f"{filename}, page {page_number}."
             )
@@ -145,7 +187,7 @@ Use empty strings and arrays when information is not present. Confidence is 0 to
                 if field not in item:
                     item[field] = []
                 elif not isinstance(item[field], list):
-                    raise ValueError(
+                    raise DrawingVisionResponseError(
                         f"Groq returned an invalid {field} list for {filename}, "
                         f"page {page_number}, region {label}."
                     )
@@ -187,8 +229,30 @@ Use empty strings and arrays when information is not present. Confidence is 0 to
 
             for page_number, page in enumerate(pdf, start=1):
                 regions = list(cls._render_regions(page))
-                for start in range(0, len(regions), cls.REGIONS_PER_REQUEST):
-                    batch = regions[start : start + cls.REGIONS_PER_REQUEST]
+                region_images = dict(regions)
+                extracted_by_label = {}
+                missing_regions = []
+                for label, image_bytes in regions:
+                    evidence = DrawingEvidence.objects.filter(
+                        document=document,
+                        page_number=page_number,
+                        region=label,
+                    ).first()
+                    if (
+                        evidence
+                        and evidence.image
+                        and evidence.ai_model == model
+                        and default_storage.exists(evidence.image.name)
+                        and isinstance(evidence.extracted_data, dict)
+                    ):
+                        region_data = dict(evidence.extracted_data)
+                        region_data["source_evidence_id"] = str(evidence.id)
+                        extracted_by_label[label] = region_data
+                    else:
+                        missing_regions.append((label, image_bytes))
+
+                for start in range(0, len(missing_regions), cls.REGIONS_PER_REQUEST):
+                    batch = missing_regions[start : start + cls.REGIONS_PER_REQUEST]
                     extracted = cls._extract_regions(
                         client,
                         model,
@@ -198,7 +262,7 @@ Use empty strings and arrays when information is not present. Confidence is 0 to
                     )
                     for region_data in extracted:
                         region = region_data["region"]
-                        image_bytes = dict(regions)[region]
+                        image_bytes = region_images[region]
                         evidence = DrawingEvidence.objects.filter(
                             document=document,
                             page_number=page_number,
@@ -223,16 +287,20 @@ Use empty strings and arrays when information is not present. Confidence is 0 to
                         )
                         evidence.save()
                         region_data["source_evidence_id"] = str(evidence.id)
-                        output.append(
-                            json.dumps(
-                                {
-                                    "source": document.original_filename,
-                                    "page": page_number,
-                                    **region_data,
-                                },
-                                ensure_ascii=False,
-                            )
+                        extracted_by_label[region] = region_data
+
+                for label, _image_bytes in regions:
+                    region_data = extracted_by_label[label]
+                    output.append(
+                        json.dumps(
+                            {
+                                "source": document.original_filename,
+                                "page": page_number,
+                                **region_data,
+                            },
+                            ensure_ascii=False,
                         )
+                    )
         finally:
             pdf.close()
 
