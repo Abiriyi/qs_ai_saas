@@ -18,7 +18,12 @@ from boq.api.views import (
 )
 from boq.models import BoQ, BoQItem, BoQItemReviewStatus, BoQSection
 from boq.services.generation_service import BoQGenerationService
+from boq.services.drawing_vision_extractor import (
+    DrawingVisionExtractor,
+    DrawingVisionResponseError,
+)
 from boq.services.validators.pydantic_validator import PydanticValidator
+from boq.services.validators.rate_build_up import validate_rate_build_up
 from boq.services.workflow import BoQWorkflowService
 from core.tenant import reset_current_org, set_current_org
 from projects.models import Project
@@ -32,6 +37,103 @@ class OpenAISettingsConfigurationTest(SimpleTestCase):
         self.assertEqual(settings.OPENAI_MODEL, "gpt-4.1")
 
 
+class DrawingVisionResponseTests(SimpleTestCase):
+    def _response(self, content):
+        return SimpleNamespace(
+            choices=[SimpleNamespace(message=SimpleNamespace(content=content))]
+        )
+
+    def test_empty_json_is_retried_once_then_single_region_is_normalized(self):
+        client = Mock()
+        client.chat.completions.create.side_effect = [
+            self._response("{}"),
+            self._response('{"dimensions": [], "clarifications": []}'),
+        ]
+
+        regions = DrawingVisionExtractor._extract_regions(
+            client,
+            "vision-model",
+            [("upper-left", b"png-data")],
+            filename="plan.pdf",
+            page_number=4,
+        )
+
+        self.assertEqual(regions[0]["region"], "upper-left")
+        self.assertEqual(regions[0]["dimensions"], [])
+        self.assertEqual(client.chat.completions.create.call_count, 2)
+
+    def test_empty_multi_region_response_is_rejected_without_guessing(self):
+        client = Mock()
+        client.chat.completions.create.return_value = self._response("{}")
+
+        with self.assertRaises(DrawingVisionResponseError):
+            DrawingVisionExtractor._extract_regions(
+                client,
+                "vision-model",
+                [("upper-left", b"one"), ("upper-right", b"two")],
+                filename="plan.pdf",
+                page_number=4,
+            )
+
+        client.chat.completions.create.assert_called_once()
+
+    def test_region_keyed_json_is_normalized(self):
+        client = Mock()
+        client.chat.completions.create.return_value = self._response(
+            '{"regions": {"upper-left": {"dimensions": []}, '
+            '"upper-right": {"dimensions": []}}}'
+        )
+
+        regions = DrawingVisionExtractor._extract_regions(
+            client,
+            "vision-model",
+            [("upper-left", b"one"), ("upper-right", b"two")],
+            filename="plan.pdf",
+            page_number=1,
+        )
+
+        self.assertEqual([value["region"] for value in regions], ["upper-left", "upper-right"])
+
+
+class RateBuildUpValidationTests(SimpleTestCase):
+    def test_reconciled_rate_build_up_is_accepted(self):
+        explanation = {
+            "currency": "NGN",
+            "location": "Nigeria",
+            "pricing_date": "2026-12-21",
+            "components": [{"name": "Materials", "amount_per_unit": "100.00", "basis": "AI estimate"}],
+            "direct_subtotal": "100.00",
+            "overheads_and_profit": "15.00",
+            "taxes": "0.00",
+            "total_rate": "115.00",
+            "confidence": 0.5,
+            "assumptions": [],
+            "evidence_note": "AI estimate; no live source supplied.",
+            "external_sources": [],
+        }
+
+        self.assertTrue(validate_rate_build_up(explanation, Decimal("115.00")))
+
+    def test_rate_build_up_that_does_not_match_item_rate_is_rejected(self):
+        explanation = {
+            "currency": "NGN",
+            "location": "Nigeria",
+            "pricing_date": "2026-12-21",
+            "components": [{"name": "Materials", "amount_per_unit": "100.00", "basis": "AI estimate"}],
+            "direct_subtotal": "100.00",
+            "overheads_and_profit": "15.00",
+            "taxes": "0.00",
+            "total_rate": "115.00",
+            "confidence": 0.5,
+            "assumptions": [],
+            "evidence_note": "AI estimate; no live source supplied.",
+            "external_sources": [],
+        }
+
+        with self.assertRaisesRegex(ValueError, "does not equal the BoQ item rate"):
+            validate_rate_build_up(explanation, Decimal("120.00"))
+
+
 class BoQGenerationServiceTest(SimpleTestCase):
     def test_generation_time_is_calculated_after_boq_persistence(self):
         project = Mock()
@@ -40,6 +142,8 @@ class BoQGenerationServiceTest(SimpleTestCase):
         boq = Mock()
         validated_schema = Mock()
         validated_schema.model_dump.return_value = {"sections": []}
+        validated_schema.sections = []
+        validated_schema.clarifications = []
         validation_report = SimpleNamespace(
             valid=True,
             errors=[],
@@ -101,6 +205,7 @@ class BoQGenerationServiceTest(SimpleTestCase):
             boq=boq,
             validation_report=SimpleNamespace(valid=False, errors=["bad"], warnings=[]),
             confidence_report=SimpleNamespace(overall_score=55.0),
+            raw_ai_json={"clarifications": []},
         )
 
         with (

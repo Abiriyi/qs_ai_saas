@@ -29,7 +29,9 @@ class DrawingVisionExtractor:
 
     DPI = 200
     OVERLAP = 0.08
-    REGIONS_PER_REQUEST = 3  # Groq vision accepts up to three images per request.
+    # Small, single-region requests avoid empty/incomplete JSON responses from
+    # vision models when a dense sheet contains several images at once.
+    REGIONS_PER_REQUEST = 1
 
     SYSTEM_PROMPT = """You are reading a construction drawing for a quantity surveyor.
 Extract only information visibly printed or drawn in the supplied image regions.
@@ -69,7 +71,16 @@ Use empty strings and arrays when information is not present. Confidence is 0 to
             yield label, pixmap.tobytes("png")
 
     @classmethod
-    def _extract_regions(cls, client, model, image_regions, *, filename, page_number):
+    def _extract_regions(
+        cls,
+        client,
+        model,
+        image_regions,
+        *,
+        filename,
+        page_number,
+        _attempt=0,
+    ):
         content = [
             {
                 "type": "text",
@@ -124,6 +135,18 @@ Use empty strings and arrays when information is not present. Confidence is 0 to
                 f"Groq returned invalid visual extraction JSON for {filename}, "
                 f"page {page_number}: {exc}"
             ) from exc
+
+        # Groq occasionally answers a valid JSON-mode request with `{}`. Retry
+        # that one crop once here; do not restart already completed PDF pages.
+        if data == {} and _attempt == 0 and len(image_regions) == 1:
+            return cls._extract_regions(
+                client,
+                model,
+                image_regions,
+                filename=filename,
+                page_number=page_number,
+                _attempt=1,
+            )
 
         extracted_regions = data.get("regions") if isinstance(data, dict) else None
         if isinstance(extracted_regions, dict):

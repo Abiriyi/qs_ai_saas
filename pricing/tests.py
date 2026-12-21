@@ -37,6 +37,28 @@ class PricingIntegrationTests(SimpleTestCase):
         self.assertIn("confidence", result)
         self.assertGreaterEqual(result["confidence"], 0)
 
+    @patch(
+        "pricing.services.pricing_pipeline.get_rate_from_ai",
+        return_value={
+            "total_rate": 115.0,
+            "confidence": 0.42,
+            "currency": "NGN",
+            "components": [{"name": "Materials", "amount_per_unit": "100.00", "basis": "AI estimate"}],
+        },
+    )
+    def test_pipeline_preserves_explanation_and_uses_its_confidence(self, ai_rate):
+        project = type("Project", (), {"organization": type("Org", (), {"id": "org-123"})()})()
+
+        result = PricingPipeline(project).price_item(
+            {"description": "Concrete blockwork", "unit": "m2"}
+        )
+
+        self.assertEqual(result["rate"], 115.0)
+        self.assertEqual(result["confidence"], 0.42)
+        self.assertEqual(result["rate_explanation"]["currency"], "NGN")
+        ai_rate.assert_called_once()
+        self.assertTrue(ai_rate.call_args.kwargs["include_explanation"])
+
 
 class BoQTotalAmountTests(TestCase):
     def setUp(self):

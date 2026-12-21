@@ -2,6 +2,7 @@
 
 import json
 import logging
+from datetime import date
 
 from django.conf import settings
 
@@ -31,6 +32,8 @@ class BoQAIGenerator:
 
     def generate(self, text: str):
 
+        pricing_date = date.today().isoformat()
+
         SYSTEM_PROMPT = f"""
 You are an expert Quantity Surveyor working in Nigeria.
 
@@ -57,7 +60,7 @@ The JSON MUST follow exactly this schema:
                     "quantity_calculation":"1",
                     "quantity":1,
                     "rate":500000,
-                    "rate_explanation":{"currency":"NGN","location":"Nigeria (location not specified)","pricing_date":"2026-12-19","components":[{"name":"Labour","amount_per_unit":400000,"basis":"AI-estimated labour for this item"}],"direct_subtotal":400000,"overheads_and_profit":100000,"taxes":0,"total_rate":500000,"confidence":0.55,"assumptions":[],"evidence_note":"AI market estimate; no external quotation or source document supplied.","external_sources":[]},
+                    "rate_explanation":{"currency":"NGN","location":"Nigeria (location not specified)","pricing_date":"{pricing_date}","components":[{"name":"Labour","amount_per_unit":400000,"basis":"AI-estimated labour for this item"}],"direct_subtotal":400000,"overheads_and_profit":100000,"taxes":0,"total_rate":500000,"confidence":0.55,"assumptions":[],"evidence_note":"AI market estimate; no external quotation or source document supplied.","external_sources":[]},
                     "confidence":0.8
                 }}
             ]

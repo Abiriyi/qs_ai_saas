@@ -450,7 +450,7 @@ class FrontendPageTests(TestCase):
         self.assertContains(response, "Estimate project")
         self.assertContains(response, "Main estimate")
         self.assertContains(response, "Excavation")
-        self.assertContains(response, "£15,420.50")
+        self.assertContains(response, "₦15,420.50")
 
     def test_pricing_review_has_approval_workflow_form(self):
         organization = Organization.objects.create(name="Approval org", type="firm")

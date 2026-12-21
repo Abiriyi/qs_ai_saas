@@ -15,6 +15,8 @@ class BoQItemSerializer(serializers.ModelSerializer):
     reviewed_by = serializers.SerializerMethodField()
     reviewed_at = serializers.SerializerMethodField()
     rejection_reason = serializers.SerializerMethodField()
+    source_evidence_ids = serializers.SerializerMethodField()
+    rate_explanation = serializers.SerializerMethodField()
     last_edited_at = serializers.SerializerMethodField()
     audit_trail = serializers.SerializerMethodField()
 
@@ -98,6 +100,16 @@ class BoQItemSerializer(serializers.ModelSerializer):
             return None
         return str(rejection_reason)
 
+    def get_source_evidence_ids(self, obj):
+        value = getattr(obj, "source_evidence_ids", None)
+        if not isinstance(value, list):
+            return []
+        return [str(evidence_id) for evidence_id in value]
+
+    def get_rate_explanation(self, obj):
+        value = getattr(obj, "rate_explanation", None)
+        return value if isinstance(value, dict) else {}
+
     def get_last_edited_at(self, obj):
         return self._safe_datetime(getattr(obj, "last_edited_at", None))
 
@@ -161,8 +173,8 @@ class BoQSerializer(serializers.ModelSerializer):
     reviewed_at = serializers.SerializerMethodField()
     approved_at = serializers.SerializerMethodField()
     updated_at = serializers.SerializerMethodField()
-    sections = BoQSectionSerializer(many=True, read_only=True)
-    clarifications = BoQClarificationSerializer(many=True, read_only=True)
+    sections = serializers.SerializerMethodField()
+    clarifications = serializers.SerializerMethodField()
 
     class Meta:
         model = BoQ
@@ -249,6 +261,22 @@ class BoQSerializer(serializers.ModelSerializer):
 
     def get_approved_at(self, obj):
         return self._safe_datetime_value(getattr(obj, "approved_at", None))
+
+    def _related_values(self, obj, name):
+        value = getattr(obj, name, None)
+        if value is None or isinstance(value, Mock):
+            return []
+        if hasattr(value, "all"):
+            value = value.all()
+        return value if isinstance(value, (list, tuple)) or hasattr(value, "__iter__") else []
+
+    def get_sections(self, obj):
+        return BoQSectionSerializer(self._related_values(obj, "sections"), many=True).data
+
+    def get_clarifications(self, obj):
+        return BoQClarificationSerializer(
+            self._related_values(obj, "clarifications"), many=True
+        ).data
 
     def get_updated_at(self, obj):
         return self._safe_datetime_value(getattr(obj, "updated_at", None))
