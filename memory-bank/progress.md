@@ -150,3 +150,10 @@
 - Normalized unambiguous single-region and keyed-region JSON variants from Groq while preserving strict label matching for multi-image responses. Deterministic malformed-region responses now stop rather than trigger Celery's full-pipeline retry loop.
 - Reuses completed drawing evidence regions with the same vision model on retry, avoiding repeat Groq calls for pages already extracted before a later page failed.
 - `py_compile`, `manage.py check`, `makemigrations --check --dry-run`, and `git diff --check` passed. No API call or tests run.
+
+## 2026-12-21 — MEP symbol take-off and BoQ completeness
+
+- Expanded Groq visual extraction to separately capture electrical, plumbing, sanitary, fire, and mechanical legend entries and installed plan-symbol observations, including type, location, count basis, and confidence. Ambiguous or clipped counts are left unknown for QS clarification; legend samples are not treated as installed quantities.
+- Added a versioned drawing-evidence cache so old crops are re-extracted once with the symbol prompt. The BoQ prompt now requires a trade-by-trade MEP symbol and schedule reconciliation, per-type items, overlap de-duplication, source crop IDs, and fuller tender descriptions.
+- Accepted common BESMM unit spellings case-insensitively (`m2`, `m3`, `nr`, `nos`, `item`, `set`, etc.) to remove false uncommon-unit warnings.
+- The full suite passed (105 tests), plus Django checks, migration consistency, Python compilation, and `git diff --check`. No Groq API calls or database migrations were run.

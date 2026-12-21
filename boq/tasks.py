@@ -1,9 +1,9 @@
 import logging
 
 from celery import shared_task
+from pydantic import ValidationError as PydanticValidationError
 
 from boq.services.generation_service import BoQGenerationService
-from boq.services.drawing_vision_extractor import DrawingVisionResponseError
 from boq.models import BoQClarification
 from boq.services.clarification_service import BoQClarificationService
 from core.tasks import TenantAwareTask
@@ -17,7 +17,7 @@ logger = logging.getLogger(__name__)
     bind=True,
     base=TenantAwareTask,
     autoretry_for=(Exception,),
-    dont_autoretry_for=(DrawingVisionResponseError,),
+    dont_autoretry_for=(ValueError, PydanticValidationError),
     retry_backoff=60,
     max_retries=5,
 )

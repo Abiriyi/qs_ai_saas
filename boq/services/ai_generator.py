@@ -3,10 +3,15 @@
 import json
 import logging
 from datetime import date
+from decimal import Decimal, InvalidOperation
 
 from django.conf import settings
 
 from qs_ai_project.ai_provider import get_ai_client_and_model
+from boq.services.quantity_calculation import (
+    QuantityCalculationError,
+    evaluate_quantity_calculation,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -34,7 +39,7 @@ class BoQAIGenerator:
 
         pricing_date = date.today().isoformat()
 
-        SYSTEM_PROMPT = f"""
+        SYSTEM_PROMPT = """
 You are an expert Quantity Surveyor working in Nigeria.
 
 Your task is to take off and price a detailed Bill of Quantities from the supplied construction documents. Follow the Nigerian Institute of Quantity Surveyors' BESMM 4th Edition Revised (BESMM4R) as the measurement and description basis.
@@ -60,28 +65,36 @@ The JSON MUST follow exactly this schema:
                     "quantity_calculation":"1",
                     "quantity":1,
                     "rate":500000,
-                    "rate_explanation":{"currency":"NGN","location":"Nigeria (location not specified)","pricing_date":"{pricing_date}","components":[{"name":"Labour","amount_per_unit":400000,"basis":"AI-estimated labour for this item"}],"direct_subtotal":400000,"overheads_and_profit":100000,"taxes":0,"total_rate":500000,"confidence":0.55,"assumptions":[],"evidence_note":"AI market estimate; no external quotation or source document supplied.","external_sources":[]},
+                    "rate_explanation":{"currency":"NGN","location":"Nigeria (location not specified)","pricing_date":"__CURRENT_PRICING_DATE__","components":[{"name":"Labour","amount_per_unit":400000,"basis":"AI-estimated labour for this item"}],"direct_subtotal":400000,"overheads_and_profit":100000,"taxes":0,"total_rate":500000,"confidence":0.55,"assumptions":[],"evidence_note":"AI market estimate; no external quotation or source document supplied.","external_sources":[]},
                     "confidence":0.8
                 }}
             ]
         }}
     ],
-    "clarifications":[{"question":"Confirm foundation trench depth","work_scope":"Foundation excavation","source_reference":"Drawing S-101, page 3","source_evidence":"Visible note: foundation trench width 600 mm; depth is not stated."}]
+    "clarifications":[{"question":"Confirm foundation trench depth","work_scope":"Foundation excavation","source_reference":"Drawing S-101, page 3","source_evidence":"Visible note: foundation trench width 600 mm; depth is not stated.","source_evidence_ids":[]}]
 }}
 
 MEASUREMENT AND COMPLETENESS WORKFLOW:
-1. Review all supplied text before taking off quantities. Build an internal scope checklist covering every work element actually shown or specified: preliminaries; demolition/alterations where applicable; substructure; concrete, reinforcement and formwork; masonry; structural steel/timber; finishes; doors/windows/glazing; roofing; plumbing, drainage and sanitary installations; electrical and other building services; external works. Do not add an element just because it appears on this checklist.
+1. Review all supplied text and visual drawing evidence before taking off quantities. Build an internal scope checklist covering every work element actually shown or specified: preliminaries; demolition/alterations where applicable; substructure; concrete, reinforcement and formwork; masonry; structural steel/timber; finishes; doors/windows/glazing; roofing; plumbing, drainage and sanitary installations; electrical and other building services; external works. Do not add an element just because it appears on this checklist.
 2. Measure each supported element from explicit dimensions, dimension strings, schedules, counts, or stated quantities in the source. Show the complete dimensions and arithmetic in the quantity field's supporting internal calculation before returning the final quantity. Apply BESMM4R rules for item separation, units, deductions, laps, waste, and description; do not add waste unless the method/specification requires it.
 3. Cross-check totals and duplicates (e.g. opening counts against schedules, floor areas against room dimensions, wall areas against perimeter/height less openings, concrete volumes against member dimensions). Never count the same work twice across drawings, schedules, and specifications.
-   Visual extraction regions overlap intentionally; repeated dimension strings or schedule rows from adjacent regions on the same page are one source observation, not additional work.
+   Visual extraction regions overlap intentionally; repeated dimensions, schedule rows, and symbol observations from adjacent regions on the same page are one source observation, not additional work. Reconcile by drawing page, symbol mark, and room/grid/location before adding counts.
 4. If a dimension, specification, or scope boundary needed for measurement is absent or unreadable, do not guess, use typical dimensions, assume a rectangular shape, or invent a quantity. Put the affected work and the exact missing information in `clarifications`; omit only that unmeasurable line. Do not use a token quantity such as 1 to evade this rule.
 5. Cover all measurable work shown in the documents, with separate lines where the measurement rules or materially different material/specification/size require separate items. Do not collapse a whole trade to one generic item. Do not create work that the documents do not show or specify.
+
+MEP SYMBOL AND SCHEDULE TAKE-OFF:
+- Read every electrical, plumbing, sanitary, fire, and mechanical drawing, legend, and schedule. `symbol_observations` distinguish legend samples from installed `plan_occurrence` symbols. Never count legend samples as installed work.
+- For each clearly countable plan symbol type, create a separate measured BoQ item with the exact legend code/description (or cautious visual description), a positive count, a numeric count calculation, and source drawing/page and evidence IDs. Keep distinct fittings/types separate; do not combine different symbols into a generic electrical or plumbing item.
+- Reconcile symbol counts across overlapping crops and against schedules. Use a schedule total when it clearly applies; investigate and clarify disagreements. If a symbol type or count is illegible, clipped, or ambiguous, do not invent a count: create a specific clarification and cite the relevant crop.
+- Include visible plumbing and electrical work beyond point symbols when plans, dimensions, schedules, or specifications support it (pipework, drainage, fixtures, equipment, containment, wiring, and distribution). Do not infer hidden routes, lengths, circuits, or accessory quantities.
 
 ITEM RULES:
 - Organize by the applicable BESMM4R work sections and sub-sections, not by rooms. Use section codes only when you know them; never invent a BESMM code. Keep a consistent, unique item numbering sequence within the BoQ.
 - Write full, tender-ready descriptions: work/material, type or grade, dimensions/thickness, location/level where relevant, method/finish, and other distinguishing particulars that are stated or measurable. State an unknown specification in `clarifications`; never invent it.
+- Avoid bare labels such as `electrical work`, `plumbing`, `light`, or `door`. State the symbol type/code, what it represents, material/grade/size/rating, mounting or finish, location, and included work when those details are visible; omit unknown particulars and raise a clarification instead of guessing.
 - Set `source_reference` to the drawing/document number and page supporting the item whenever that information is available. Do not invent drawing numbers or page references; otherwise use null.
 - Set `source_evidence_ids` to the IDs of the retained drawing regions that support the item. Use only IDs present in the visual extraction evidence; use an empty list when no drawing crop applies.
+- For items and clarifications, the evidence field is always `source_evidence_ids` (plural) and must be an array of IDs. Never emit a singular `source_evidence_id` field.
 - Set `quantity_calculation` to a numeric arithmetic expression that exactly produces the quantity in the stated unit. Use only numbers, parentheses, +, -, *, and /. Put units and dimension labels in the description, not inside the expression. Show deductions as subtraction. Never use an unexplained stated total as a formula; if the take-off cannot be expressed from supported dimensions/counts, omit that line and add a clarification.
 - Use room names only as a location qualifier where useful, never as the work description.
 - Use BESMM4R units and conventions. Keep units consistent (m, m2, m3, kg, nr, item, or the applicable standard unit); do not mix `sq m`, `m2`, and `m²` in one BoQ.
@@ -92,11 +105,13 @@ ITEM RULES:
 
 QUANTITY AND RATE RULES:
 - Every quantity must be traceable to source dimensions/counts and BESMM4R measurement logic. Derive quantities from dimensions shown in the documents; do not estimate missing dimensions. Quantities must be greater than zero.
+- Never emit a zero or null quantity/rate. If the quantity cannot be measured from supported evidence, omit that item and add a clarification. Every emitted quantity and rate must be a positive number.
+- Re-evaluate each `quantity_calculation` and make it equal the reported quantity when rounded to 3 decimal places. Every rate component, overhead/profit, and tax must be non-negative; component amounts must sum to `direct_subtotal`, and subtotal plus overhead/profit plus taxes must equal both `total_rate` and the item's `rate` to 2 decimal places.
 - Every rate must be AI-generated for the stated location and specification. A missing/invalid AI price is an error to report; never silently substitute a library or default.
 - Confidence reflects evidence quality and calculation certainty, not how plausible a guess sounds (0.0 to 1.0).
 - `clarifications` must always be present, as an empty list when nothing is missing. Be specific enough that a designer can resolve each entry.
 - For each clarification, include only the directly relevant visible source facts in `source_evidence` so a later targeted resolution does not need to regenerate unrelated BoQ items. Do not duplicate the entire drawing or document.
-"""
+""".replace("__CURRENT_PRICING_DATE__", pricing_date).replace("{{", "{").replace("}}", "}")
 
         try:
 
@@ -143,6 +158,25 @@ QUANTITY AND RATE RULES:
         if not isinstance(data, dict) or not isinstance(data.get("sections"), list):
             raise ValueError("AI response must contain a sections list.")
 
+        def normalize_evidence_ids(record):
+            """Accept the common singular AI spelling as a strict list alias."""
+            singular = record.pop("source_evidence_id", None)
+            ids = record.get("source_evidence_ids", [])
+            if isinstance(ids, str):
+                ids = [ids]
+            if not isinstance(ids, list):
+                return
+            if singular is not None:
+                if isinstance(singular, list):
+                    ids.extend(singular)
+                else:
+                    ids.append(singular)
+            unique_ids = []
+            for evidence_id in ids:
+                if evidence_id not in unique_ids:
+                    unique_ids.append(evidence_id)
+            record["source_evidence_ids"] = unique_ids
+
         # These are internal legacy metadata fields, not AI pricing inputs.
         # Ignore model-generated claims about whether values came from a
         # fallback; rates and quantities must come from the AI response itself.
@@ -153,8 +187,79 @@ QUANTITY AND RATE RULES:
                 if isinstance(item, dict):
                     item.pop("is_fallback", None)
                     item.pop("rate_source", None)
+                    normalize_evidence_ids(item)
+                    self._reconcile_ai_arithmetic(item)
+
+        for clarification in data.get("clarifications", []):
+            if isinstance(clarification, dict):
+                normalize_evidence_ids(clarification)
 
         return data
+
+    @staticmethod
+    def _reconcile_ai_arithmetic(item):
+        """Derive stored totals from the AI's own formula and cost build-up."""
+        calculation = item.get("quantity_calculation")
+        if calculation:
+            try:
+                quantity = evaluate_quantity_calculation(calculation).quantize(
+                    Decimal("0.001")
+                )
+                if quantity.is_finite() and quantity > 0:
+                    # The auditable expression is the source of truth for its
+                    # measured quantity; never retain contradictory AI rounding.
+                    item["quantity"] = float(quantity)
+            except (QuantityCalculationError, InvalidOperation, ValueError):
+                pass
+
+        explanation = item.get("rate_explanation")
+        if not isinstance(explanation, dict):
+            return
+        components = explanation.get("components")
+        if not isinstance(components, list) or not components:
+            return
+
+        money = Decimal("0.01")
+        normalized_components = []
+        try:
+            direct_subtotal = Decimal("0")
+            for component in components:
+                if not isinstance(component, dict):
+                    return
+                amount = Decimal(str(component["amount_per_unit"]))
+                if not amount.is_finite() or amount < 0:
+                    return
+                amount = amount.quantize(money)
+                direct_subtotal += amount
+                normalized_components.append((component, amount))
+
+            overheads = Decimal(str(explanation["overheads_and_profit"]))
+            taxes = Decimal(str(explanation["taxes"]))
+            if (
+                not overheads.is_finite()
+                or not taxes.is_finite()
+                or overheads < 0
+                or taxes < 0
+            ):
+                return
+            overheads = overheads.quantize(money)
+            taxes = taxes.quantize(money)
+            direct_subtotal = direct_subtotal.quantize(money)
+            total_rate = direct_subtotal + overheads + taxes
+            if total_rate <= 0:
+                return
+        except (KeyError, TypeError, ValueError, InvalidOperation):
+            return
+
+        # The output remains AI-only: these values are arithmetic totals from
+        # the AI's supplied components, overhead/profit, and tax inputs.
+        for component, amount in normalized_components:
+            component["amount_per_unit"] = str(amount)
+        explanation["direct_subtotal"] = str(direct_subtotal)
+        explanation["overheads_and_profit"] = str(overheads)
+        explanation["taxes"] = str(taxes)
+        explanation["total_rate"] = str(total_rate)
+        item["rate"] = float(total_rate)
 
     def resolve_clarification(
         self,

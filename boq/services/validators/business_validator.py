@@ -134,7 +134,7 @@ class BusinessValidator:
                 # Unit
                 # -------------------------
 
-                if item.unit not in VALID_UNITS:
+                if item.unit.strip().lower() not in VALID_UNITS:
 
                     report.warnings.append(
                         f'Item "{item.item_no}" '

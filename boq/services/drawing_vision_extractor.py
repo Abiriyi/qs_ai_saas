@@ -29,9 +29,10 @@ class DrawingVisionExtractor:
 
     DPI = 200
     OVERLAP = 0.08
-    # Small, single-region requests avoid empty/incomplete JSON responses from
-    # vision models when a dense sheet contains several images at once.
-    REGIONS_PER_REQUEST = 1
+    EXTRACTION_VERSION = "v2-mep-symbols"
+    # Two crops per request reduce API overhead while keeping the JSON response
+    # small. Empty or mislabelled batches are retried as single-crop requests.
+    REGIONS_PER_REQUEST = 2
 
     SYSTEM_PROMPT = """You are reading a construction drawing for a quantity surveyor.
 Extract only information visibly printed or drawn in the supplied image regions.
@@ -42,12 +43,26 @@ exactly as legible. For a mark that is unclear, report the ambiguity in
 clarifications and do not present a guessed reading as fact. Ignore title-block
 administrative details except drawing number, title, revision, and stated scale.
 
+Inspect electrical, plumbing, sanitary, fire, and mechanical symbols carefully.
+Transcribe symbol legend entries separately from symbols placed on plans. For
+each plan symbol type, identify the exact legend mark/code when visible and
+describe its visible meaning; otherwise describe its shape and location without
+guessing its meaning. Count only installed plan occurrences visible in this
+region, never the symbol samples printed in a legend. Return a numeric count
+only when each occurrence is legible and countable; use null when clipped,
+overlapping, or ambiguous, and explain that in clarifications. Include room,
+grid, or relative region location to help reconcile overlapping crops. Do not
+count a symbol twice within one region.
+
 Return only JSON in this shape:
 {"regions":[{"region":"the supplied region label","drawing_metadata":{"number":"","title":"","revision":"","scale":""},
  "dimensions":[{"text":"dimension exactly as printed","context":"what it measures or nearby reference","confidence":0.0}],
  "schedule_entries":[{"reference":"","description":"visible schedule text","dimensions":"visible sizes","confidence":0.0}],
+ "symbol_observations":[{"kind":"legend or plan_occurrence","category":"electrical, plumbing, sanitary, fire, mechanical, or other","mark":"exact symbol code/text or visible shape","description":"exact legend definition or cautious visual description","location":"room, grid, or relative location","count":2,"count_basis":"clearly countable installed symbols in this region; null for legend-only entries","confidence":0.0}],
  "specifications":[{"text":"visible material, grade, level, or construction note","context":"where it applies","confidence":0.0}],
  "clarifications":["specific illegible, cut-off, or ambiguous information"]}]}
+For legend entries, set kind to `legend` and count to null. For installed symbols,
+set kind to `plan_occurrence`; use count null if it cannot be counted safely.
 Use empty strings and arrays when information is not present. Confidence is 0 to 1.
 """
 
@@ -138,15 +153,28 @@ Use empty strings and arrays when information is not present. Confidence is 0 to
 
         # Groq occasionally answers a valid JSON-mode request with `{}`. Retry
         # that one crop once here; do not restart already completed PDF pages.
-        if data == {} and _attempt == 0 and len(image_regions) == 1:
-            return cls._extract_regions(
-                client,
-                model,
-                image_regions,
-                filename=filename,
-                page_number=page_number,
-                _attempt=1,
-            )
+        if data == {}:
+            if len(image_regions) > 1:
+                return [
+                    extracted
+                    for image_region in image_regions
+                    for extracted in cls._extract_regions(
+                        client,
+                        model,
+                        [image_region],
+                        filename=filename,
+                        page_number=page_number,
+                    )
+                ]
+            if _attempt == 0:
+                return cls._extract_regions(
+                    client,
+                    model,
+                    image_regions,
+                    filename=filename,
+                    page_number=page_number,
+                    _attempt=1,
+                )
 
         extracted_regions = data.get("regions") if isinstance(data, dict) else None
         if isinstance(extracted_regions, dict):
@@ -181,7 +209,14 @@ Use empty strings and arrays when information is not present. Confidence is 0 to
                     extracted_regions = [data]
                 elif any(
                     key in data
-                    for key in ("drawing_metadata", "dimensions", "schedule_entries", "specifications", "clarifications")
+                    for key in (
+                        "drawing_metadata",
+                        "dimensions",
+                        "schedule_entries",
+                        "symbol_observations",
+                        "specifications",
+                        "clarifications",
+                    )
                 ):
                     data.setdefault("region", single_region)
                     extracted_regions = [data]
@@ -199,6 +234,18 @@ Use empty strings and arrays when information is not present. Confidence is 0 to
         }
         missing_regions = [label for label in expected_regions if label not in by_label]
         if missing_regions:
+            if len(image_regions) > 1:
+                return [
+                    extracted
+                    for image_region in image_regions
+                    for extracted in cls._extract_regions(
+                        client,
+                        model,
+                        [image_region],
+                        filename=filename,
+                        page_number=page_number,
+                    )
+                ]
             raise DrawingVisionResponseError(
                 f"Groq omitted region(s) {', '.join(missing_regions)} for "
                 f"{filename}, page {page_number}."
@@ -206,7 +253,13 @@ Use empty strings and arrays when information is not present. Confidence is 0 to
 
         for label in expected_regions:
             item = by_label[label]
-            for field in ("dimensions", "schedule_entries", "specifications", "clarifications"):
+            for field in (
+                "dimensions",
+                "schedule_entries",
+                "symbol_observations",
+                "specifications",
+                "clarifications",
+            ):
                 if field not in item:
                     item[field] = []
                 elif not isinstance(item[field], list):
@@ -265,8 +318,10 @@ Use empty strings and arrays when information is not present. Confidence is 0 to
                         evidence
                         and evidence.image
                         and evidence.ai_model == model
-                        and default_storage.exists(evidence.image.name)
                         and isinstance(evidence.extracted_data, dict)
+                        and evidence.extracted_data.get("extraction_version")
+                        == cls.EXTRACTION_VERSION
+                        and default_storage.exists(evidence.image.name)
                     ):
                         region_data = dict(evidence.extracted_data)
                         region_data["source_evidence_id"] = str(evidence.id)
@@ -302,6 +357,7 @@ Use empty strings and arrays when information is not present. Confidence is 0 to
                             default_storage.delete(evidence.image.name)
 
                         evidence.extracted_data = region_data
+                        evidence.extracted_data["extraction_version"] = cls.EXTRACTION_VERSION
                         evidence.ai_model = model
                         evidence.image.save(
                             f"page-{page_number:04d}-{region}.png",

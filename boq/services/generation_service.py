@@ -4,6 +4,7 @@ import time
 from dataclasses import dataclass
 
 import logging
+from pydantic import ValidationError
 
 from boq.models import BoQ, BoQStatus
 
@@ -94,82 +95,81 @@ class BoQGenerationService:
 
         generator = BoQAIGenerator()
 
-        raw_json = generator.generate(generation_text)
-        logger.info("AI BoQ generation completed with model %s.", generator.model)
-
-        #
-        # STEP 2
-        # Pydantic validation
-        #
-
-        validated_schema = (
-            PydanticValidator.validate(
-                raw_json
-            )
-        )
-
-        submitted_evidence_ids = {
-            str(evidence_id)
-            for section in validated_schema.sections
-            for item in section.items
-            for evidence_id in item.source_evidence_ids
-        }
-        submitted_evidence_ids.update(
-            str(evidence_id)
-            for clarification in validated_schema.clarifications
-            for evidence_id in clarification.source_evidence_ids
-        )
-        if submitted_evidence_ids:
-            valid_evidence_ids = {
-                str(evidence_id)
-                for evidence_id in DrawingEvidence.objects.filter(
-                    document__project=project
-                ).values_list("id", flat=True)
-            }
-            unknown_ids = submitted_evidence_ids - valid_evidence_ids
-            if unknown_ids:
-                raise ValueError(
-                    "AI referenced drawing evidence not belonging to this project: "
-                    + ", ".join(sorted(unknown_ids))
+        validation_feedback = None
+        for attempt in range(2):
+            attempt_text = generation_text
+            if validation_feedback:
+                attempt_text += (
+                    "\n\n--- CORRECTION REQUIRED ---\n"
+                    "Your previous JSON failed the checks listed below. Return a "
+                    "complete corrected BoQ JSON. Preserve source evidence, do not "
+                    "invent dimensions, and ensure every emitted item has positive "
+                    "numeric quantity/rate, exact take-off arithmetic, and a "
+                    "reconciled non-negative rate build-up. Put unmeasurable work "
+                    "in clarifications instead of emitting zero or null quantities.\n"
+                    f"Validation feedback:\n{validation_feedback}"
                 )
 
-        #
-        # STEP 3
-        # Business validation
-        #
-
-        validation_report = (
-            BusinessValidator.validate(
-                validated_schema
-            )
-        )
-
-        logger.info(
-            "Business validation completed (%d errors, %d warnings).",
-            len(validation_report.errors),
-            len(validation_report.warnings),
-        )
-
-        #
-        # Log detailed validation messages
-        #
-
-        if validation_report.errors:
-            logger.warning(
-                "Validation errors: %s",
-                validation_report.errors,
-            )
-
-        if validation_report.warnings:
+            raw_json = generator.generate(attempt_text)
             logger.info(
-                "Validation warnings: %s",
-                validation_report.warnings,
+                "AI BoQ generation completed with model %s (attempt %d/2).",
+                generator.model,
+                attempt + 1,
             )
 
-        #
-        if not validation_report.valid:
+            try:
+                validated_schema = PydanticValidator.validate(raw_json)
+            except ValidationError as exc:
+                if attempt == 0:
+                    validation_feedback = str(exc)
+                    logger.warning("AI BoQ schema validation failed; requesting one correction.")
+                    continue
+                raise
+
+            submitted_evidence_ids = {
+                str(evidence_id)
+                for section in validated_schema.sections
+                for item in section.items
+                for evidence_id in item.source_evidence_ids
+            }
+            submitted_evidence_ids.update(
+                str(evidence_id)
+                for clarification in validated_schema.clarifications
+                for evidence_id in clarification.source_evidence_ids
+            )
+            if submitted_evidence_ids:
+                valid_evidence_ids = {
+                    str(evidence_id)
+                    for evidence_id in DrawingEvidence.objects.filter(
+                        document__project=project
+                    ).values_list("id", flat=True)
+                }
+                unknown_ids = submitted_evidence_ids - valid_evidence_ids
+                if unknown_ids:
+                    raise ValueError(
+                        "AI referenced drawing evidence not belonging to this project: "
+                        + ", ".join(sorted(unknown_ids))
+                    )
+
+            validation_report = BusinessValidator.validate(validated_schema)
+            logger.info(
+                "Business validation completed (%d errors, %d warnings).",
+                len(validation_report.errors),
+                len(validation_report.warnings),
+            )
+            if validation_report.errors:
+                logger.warning("Validation errors: %s", validation_report.errors)
+            if validation_report.warnings:
+                logger.info("Validation warnings: %s", validation_report.warnings)
+
+            if validation_report.valid:
+                break
+            if attempt == 0:
+                validation_feedback = "\n".join(validation_report.errors)
+                logger.warning("BoQ failed business validation; requesting one correction.")
+                continue
             raise ValueError(
-                "AI-generated BoQ failed business validation: "
+                "AI-generated BoQ failed business validation after one correction: "
                 + "; ".join(validation_report.errors)
             )
 

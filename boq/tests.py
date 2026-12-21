@@ -1,5 +1,6 @@
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
+from datetime import date
 
 from decimal import Decimal
 
@@ -18,12 +19,13 @@ from boq.api.views import (
 )
 from boq.models import BoQ, BoQItem, BoQItemReviewStatus, BoQSection
 from boq.services.generation_service import BoQGenerationService
+from boq.services.ai_generator import BoQAIGenerator
 from boq.services.drawing_vision_extractor import (
     DrawingVisionExtractor,
-    DrawingVisionResponseError,
 )
 from boq.services.validators.pydantic_validator import PydanticValidator
 from boq.services.validators.rate_build_up import validate_rate_build_up
+from boq.services.validators.business_validator import BusinessValidator
 from boq.services.workflow import BoQWorkflowService
 from core.tenant import reset_current_org, set_current_org
 from projects.models import Project
@@ -62,20 +64,24 @@ class DrawingVisionResponseTests(SimpleTestCase):
         self.assertEqual(regions[0]["dimensions"], [])
         self.assertEqual(client.chat.completions.create.call_count, 2)
 
-    def test_empty_multi_region_response_is_rejected_without_guessing(self):
+    def test_empty_multi_region_response_is_split_into_single_crop_requests(self):
         client = Mock()
-        client.chat.completions.create.return_value = self._response("{}")
+        client.chat.completions.create.side_effect = [
+            self._response("{}"),
+            self._response('{"dimensions": []}'),
+            self._response('{"dimensions": []}'),
+        ]
 
-        with self.assertRaises(DrawingVisionResponseError):
-            DrawingVisionExtractor._extract_regions(
-                client,
-                "vision-model",
-                [("upper-left", b"one"), ("upper-right", b"two")],
-                filename="plan.pdf",
-                page_number=4,
-            )
+        regions = DrawingVisionExtractor._extract_regions(
+            client,
+            "vision-model",
+            [("upper-left", b"one"), ("upper-right", b"two")],
+            filename="plan.pdf",
+            page_number=4,
+        )
 
-        client.chat.completions.create.assert_called_once()
+        self.assertEqual([region["region"] for region in regions], ["upper-left", "upper-right"])
+        self.assertEqual(client.chat.completions.create.call_count, 3)
 
     def test_region_keyed_json_is_normalized(self):
         client = Mock()
@@ -93,6 +99,29 @@ class DrawingVisionResponseTests(SimpleTestCase):
         )
 
         self.assertEqual([value["region"] for value in regions], ["upper-left", "upper-right"])
+
+    def test_symbol_observations_are_preserved_with_region_evidence(self):
+        client = Mock()
+        client.chat.completions.create.return_value = self._response(
+            '{"region":"upper-left","symbol_observations":['
+            '{"kind":"plan_occurrence","category":"electrical",'
+            '"mark":"L1","description":"ceiling light point",'
+            '"location":"living room","count":3,'
+            '"count_basis":"three visible plan symbols","confidence":0.9}]}'
+        )
+
+        regions = DrawingVisionExtractor._extract_regions(
+            client,
+            "vision-model",
+            [("upper-left", b"plan")],
+            filename="electrical.pdf",
+            page_number=18,
+        )
+
+        observation = regions[0]["symbol_observations"][0]
+        self.assertEqual(observation["kind"], "plan_occurrence")
+        self.assertEqual(observation["category"], "electrical")
+        self.assertEqual(observation["count"], 3)
 
 
 class RateBuildUpValidationTests(SimpleTestCase):
@@ -132,6 +161,128 @@ class RateBuildUpValidationTests(SimpleTestCase):
 
         with self.assertRaisesRegex(ValueError, "does not equal the BoQ item rate"):
             validate_rate_build_up(explanation, Decimal("120.00"))
+
+    def test_common_besmm_unit_spellings_do_not_trigger_unit_warning(self):
+        data = {
+            "sections": [
+                {
+                    "name": "Concrete work",
+                    "items": [
+                        {
+                            "item_no": "A1",
+                            "description": "Concrete work measured by supported dimensions",
+                            "unit": "m3",
+                            "quantity_calculation": "1",
+                            "quantity": 1,
+                            "rate": 115,
+                            "rate_explanation": {
+                                "currency": "NGN",
+                                "location": "Nigeria",
+                                "pricing_date": date.today().isoformat(),
+                                "components": [
+                                    {"name": "Materials", "amount_per_unit": "100.00", "basis": "AI estimate"}
+                                ],
+                                "direct_subtotal": "100.00",
+                                "overheads_and_profit": "15.00",
+                                "taxes": "0.00",
+                                "total_rate": "115.00",
+                                "confidence": 0.5,
+                                "assumptions": [],
+                                "evidence_note": "AI estimate; no live source supplied.",
+                                "external_sources": [],
+                            },
+                            "confidence": 0.8,
+                        }
+                    ],
+                }
+            ],
+            "clarifications": [],
+        }
+
+        report = BusinessValidator.validate(PydanticValidator.validate(data))
+
+        self.assertFalse(any("uncommon unit" in warning for warning in report.warnings))
+
+
+class BoQAIGeneratorPromptTests(SimpleTestCase):
+    def test_prompt_escapes_json_braces_and_uses_current_pricing_date(self):
+        generator = object.__new__(BoQAIGenerator)
+        generator.client = Mock()
+        generator.model = "test-model"
+        generator.client.chat.completions.create.return_value = SimpleNamespace(
+            choices=[
+                SimpleNamespace(
+                    message=SimpleNamespace(content='{"sections": []}'),
+                    finish_reason="stop",
+                )
+            ]
+        )
+
+        generator.generate("drawing text")
+
+        prompt = generator.client.chat.completions.create.call_args.kwargs["messages"][0]["content"]
+        self.assertIn(f'"pricing_date":"{date.today().isoformat()}"', prompt)
+        self.assertIn('{\n    "sections":[', prompt)
+        self.assertNotIn("{{", prompt)
+
+    def test_normalizes_singular_clarification_evidence_id(self):
+        generator = object.__new__(BoQAIGenerator)
+        generator.client = Mock()
+        generator.model = "test-model"
+        generator.client.chat.completions.create.return_value = SimpleNamespace(
+            choices=[
+                SimpleNamespace(
+                    message=SimpleNamespace(
+                        content=(
+                            '{"sections": [], "clarifications": '
+                            '[{"question":"Confirm depth",'
+                            '"source_evidence_id":"evidence-id"}]}'
+                        )
+                    ),
+                    finish_reason="stop",
+                )
+            ]
+        )
+
+        result = generator.generate("drawing text")
+
+        self.assertEqual(
+            result["clarifications"][0]["source_evidence_ids"],
+            ["evidence-id"],
+        )
+
+    def test_reconciles_quantity_and_rate_from_ai_supplied_build_ups(self):
+        generator = object.__new__(BoQAIGenerator)
+        generator.client = Mock()
+        generator.model = "test-model"
+        generator.client.chat.completions.create.return_value = SimpleNamespace(
+            choices=[
+                SimpleNamespace(
+                    message=SimpleNamespace(
+                        content=(
+                            '{"sections":[{"name":"Concrete","items":['
+                            '{"item_no":"A1","description":"Concrete work",'
+                            '"unit":"m3","quantity_calculation":"2 * 3",'
+                            '"quantity":0,"rate":0,"confidence":0.5,'
+                            '"rate_explanation":{"currency":"NGN",'
+                            '"components":[{"name":"Materials",'
+                            '"amount_per_unit":100,"basis":"AI estimate"}],'
+                            '"direct_subtotal":200,"overheads_and_profit":10,'
+                            '"taxes":0,"total_rate":210}}]}],"clarifications":[]}'
+                        )
+                    ),
+                    finish_reason="stop",
+                )
+            ]
+        )
+
+        result = generator.generate("drawing text")
+        item = result["sections"][0]["items"][0]
+
+        self.assertEqual(item["quantity"], 6.0)
+        self.assertEqual(item["rate"], 110.0)
+        self.assertEqual(item["rate_explanation"]["direct_subtotal"], "100.00")
+        self.assertEqual(item["rate_explanation"]["total_rate"], "110.00")
 
 
 class BoQGenerationServiceTest(SimpleTestCase):
@@ -193,6 +344,56 @@ class BoQGenerationServiceTest(SimpleTestCase):
         )
         self.assertIsNone(
             build_boq.call_args.kwargs["generation_time"]
+        )
+
+    def test_business_validation_failure_gets_one_targeted_ai_correction(self):
+        project = Mock(id="project-id")
+        user = Mock()
+        boq = Mock()
+        schema = Mock()
+        schema.sections = []
+        schema.clarifications = []
+        schema.model_dump.return_value = {"sections": [], "clarifications": []}
+        reports = [
+            SimpleNamespace(valid=False, errors=["quantity arithmetic must reconcile"], warnings=[]),
+            SimpleNamespace(valid=True, errors=[], warnings=[]),
+        ]
+
+        with (
+            patch("boq.services.generation_service.BoQAIGenerator") as generator_class,
+            patch(
+                "boq.services.generation_service.PydanticValidator.validate",
+                return_value=schema,
+            ),
+            patch(
+                "boq.services.generation_service.BusinessValidator.validate",
+                side_effect=reports,
+            ),
+            patch(
+                "boq.services.generation_service.ConfidenceService.assess",
+                return_value=SimpleNamespace(overall_score=80.0),
+            ),
+            patch(
+                "boq.services.generation_service.build_boq_from_engine",
+                return_value=boq,
+            ),
+        ):
+            generator_class.return_value.generate.return_value = {
+                "sections": [],
+                "clarifications": [],
+            }
+
+            result = BoQGenerationService.generate(
+                text="source text",
+                project=project,
+                user=user,
+            )
+
+        self.assertTrue(result.validation_report.valid)
+        self.assertEqual(generator_class.return_value.generate.call_count, 2)
+        self.assertIn(
+            "quantity arithmetic must reconcile",
+            generator_class.return_value.generate.call_args.args[0],
         )
 
     def test_finish_safely_submits_generation_for_review(self):
