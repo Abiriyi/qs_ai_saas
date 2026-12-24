@@ -221,11 +221,33 @@ Use empty strings and arrays when information is not present. Confidence is 0 to
                     data.setdefault("region", single_region)
                     extracted_regions = [data]
             if not isinstance(extracted_regions, list):
+                if len(image_regions) > 1:
+                    return [
+                        extracted
+                        for image_region in image_regions
+                        for extracted in cls._extract_regions(
+                            client,
+                            model,
+                            [image_region],
+                            filename=filename,
+                            page_number=page_number,
+                        )
+                    ]
+                if _attempt == 0:
+                    return cls._extract_regions(
+                        client,
+                        model,
+                        image_regions,
+                        filename=filename,
+                        page_number=page_number,
+                        _attempt=1,
+                    )
                 keys = sorted(str(key) for key in data) if isinstance(data, dict) else []
                 raise DrawingVisionResponseError(
                     f"Groq visual extraction for {filename}, page {page_number} "
                     f"did not return region results for {expected_regions}; "
-                    f"response keys were {keys}."
+                    f"top-level response type was {type(data).__name__}, "
+                    f"keys were {keys}."
                 )
         by_label = {
             item.get("region"): item
@@ -246,6 +268,15 @@ Use empty strings and arrays when information is not present. Confidence is 0 to
                         page_number=page_number,
                     )
                 ]
+            if _attempt == 0:
+                return cls._extract_regions(
+                    client,
+                    model,
+                    image_regions,
+                    filename=filename,
+                    page_number=page_number,
+                    _attempt=1,
+                )
             raise DrawingVisionResponseError(
                 f"Groq omitted region(s) {', '.join(missing_regions)} for "
                 f"{filename}, page {page_number}."

@@ -16,7 +16,21 @@ from boq.services.quantity_calculation import (
 logger = logging.getLogger(__name__)
 
 
+class AIContextLengthError(ValueError):
+    """The provider rejected a request because its context window was exceeded."""
+
+
+class AIResponseFormatError(ValueError):
+    """The provider could not produce valid JSON for a source segment."""
+
+
 class BoQAIGenerator:
+
+    # Keep room for the fixed QS instructions and a full JSON response. The
+    # limit is intentionally conservative because character/token ratios vary
+    # with OCR text, tables, and JSON drawing evidence.
+    MAX_SOURCE_CHARS_PER_REQUEST = 36_000
+    MAX_CONTEXT_SPLIT_DEPTH = 4
 
     def __init__(self):
         provider = str(getattr(settings, "AI_PROVIDER", "openai")).strip().lower()
@@ -36,6 +50,166 @@ class BoQAIGenerator:
         logger.info("Generating BoQ with AI model %s", self.model)
 
     def generate(self, text: str):
+        """Generate a complete BoQ using bounded AI requests when needed.
+
+        Large drawing sets are divided at line boundaries and every segment
+        is sent to the same AI model with the same measurement and pricing
+        rules. The returned AI items and clarifications are merged before the
+        normal project-level validation and persistence pipeline.
+        """
+        chunks = self._split_source(text, self.MAX_SOURCE_CHARS_PER_REQUEST)
+        if len(chunks) == 1:
+            try:
+                return self._generate_single(chunks[0])
+            except (AIContextLengthError, AIResponseFormatError):
+                chunks = self._split_source(text, self.MAX_SOURCE_CHARS_PER_REQUEST // 2)
+
+        logger.info(
+            "Generating BoQ from %d source segment(s) with the AI model.",
+            len(chunks),
+        )
+        results = []
+        pending = list(chunks)
+        total_chunks = len(pending)
+        while pending:
+            chunk = pending.pop(0)
+            segment_number = total_chunks - len(pending)
+            chunk = (
+                f"SOURCE SEGMENT {segment_number} OF {total_chunks}. "
+                "This request contains only one contiguous part of the complete "
+                "project source. Measure and price only work supported by this "
+                "segment; do not assume absent details are absent from the full "
+                "set, and cite the source references visible here.\n\n"
+                f"{chunk}"
+            )
+            try:
+                results.append(self._generate_with_context_splitting(chunk, depth=0))
+            except (AIContextLengthError, AIResponseFormatError):
+                raise
+
+        merged = self._merge_results(results)
+        logger.info(
+            "Merged AI BoQ output from %d source segments (%d sections, %d items).",
+            len(results),
+            len(merged["sections"]),
+            sum(len(section["items"]) for section in merged["sections"]),
+        )
+        return merged
+
+    @classmethod
+    def _split_source(cls, text: str, max_chars: int) -> list[str]:
+        """Split without dropping characters, preferring complete source lines."""
+        if len(text) <= max_chars:
+            return [text]
+
+        chunks = []
+        current = []
+        current_size = 0
+        for line in text.splitlines(keepends=True):
+            if len(line) > max_chars:
+                if current:
+                    chunks.append("".join(current))
+                    current, current_size = [], 0
+                chunks.extend(
+                    line[start : start + max_chars]
+                    for start in range(0, len(line), max_chars)
+                )
+                continue
+            if current and current_size + len(line) > max_chars:
+                chunks.append("".join(current))
+                current, current_size = [], 0
+            current.append(line)
+            current_size += len(line)
+        if current:
+            chunks.append("".join(current))
+        return chunks or [text]
+
+    def _generate_with_context_splitting(self, text: str, *, depth: int) -> dict:
+        try:
+            return self._generate_single(text)
+        except (AIContextLengthError, AIResponseFormatError):
+            if depth >= self.MAX_CONTEXT_SPLIT_DEPTH or len(text) < 2:
+                raise
+            parts = self._split_source(text, max(1, len(text) // 2))
+            if len(parts) < 2:
+                raise
+            logger.warning(
+                "AI request could not process a %d-character source segment; "
+                "retrying as %d smaller AI requests.",
+                len(text),
+                len(parts),
+            )
+            return self._merge_results(
+                [
+                    self._generate_with_context_splitting(part, depth=depth + 1)
+                    for part in parts
+                ]
+            )
+
+    @staticmethod
+    def _merge_results(results: list[dict]) -> dict:
+        """Combine AI-produced sections/items while removing exact repeats."""
+        sections = []
+        sections_by_name = {}
+        item_keys = set()
+        clarification_keys = set()
+        clarifications = []
+
+        for result in results:
+            for section in result.get("sections", []):
+                if not isinstance(section, dict):
+                    continue
+                name = str(section.get("name") or "Unclassified work")
+                if name not in sections_by_name:
+                    combined = {**section, "name": name, "items": []}
+                    sections_by_name[name] = combined
+                    sections.append(combined)
+                else:
+                    combined = sections_by_name[name]
+                for item in section.get("items", []):
+                    if not isinstance(item, dict):
+                        continue
+                    signature = (
+                        name,
+                        json.dumps(
+                            {key: value for key, value in item.items() if key != "item_no"},
+                            sort_keys=True,
+                            ensure_ascii=False,
+                            default=str,
+                        ),
+                    )
+                    # Collapse only byte-for-byte equivalent AI items (apart
+                    # from segment-local numbering); similar work may still be
+                    # distinct measured work and must remain separate.
+                    if signature in item_keys:
+                        continue
+                    item_keys.add(signature)
+                    combined["items"].append(dict(item))
+
+            for clarification in result.get("clarifications", []):
+                if not isinstance(clarification, dict):
+                    continue
+                signature = json.dumps(
+                    clarification,
+                    sort_keys=True,
+                    ensure_ascii=False,
+                    default=str,
+                )
+                if signature not in clarification_keys:
+                    clarification_keys.add(signature)
+                    clarifications.append(dict(clarification))
+
+        # Segment-local numbering can collide. Assign a stable, unique sequence
+        # after merge; descriptions, formulas, quantities, rates, and evidence
+        # remain exactly those supplied by the AI.
+        for section_index, section in enumerate(sections):
+            prefix = chr(ord("A") + section_index) if section_index < 26 else f"S{section_index + 1}"
+            for item_index, item in enumerate(section["items"], start=1):
+                item["item_no"] = f"{prefix}.{item_index}"
+
+        return {"sections": sections, "clarifications": clarifications}
+
+    def _generate_single(self, text: str):
 
         pricing_date = date.today().isoformat()
 
@@ -137,6 +311,24 @@ QUANTITY AND RATE RULES:
             content = response.choices[0].message.content
             finish_reason = response.choices[0].finish_reason
         except Exception as exc:
+            error_code = str(getattr(exc, "code", "") or "").lower()
+            error_message = str(exc).lower()
+            if (
+                error_code == "context_length_exceeded"
+                or "context_length_exceeded" in error_message
+                or "reduce the length of the messages or completion" in error_message
+            ):
+                raise AIContextLengthError(
+                    "AI provider context limit exceeded for a source segment."
+                ) from exc
+            if error_code == "json_validate_failed" or "json_validate_failed" in error_message:
+                logger.warning(
+                    "AI provider rejected generated JSON for a source segment; "
+                    "retrying with a smaller segment."
+                )
+                raise AIResponseFormatError(
+                    "AI provider could not produce valid JSON for a source segment."
+                ) from None
             logger.exception("AI BoQ generation failed")
             raise RuntimeError(f"AI BoQ generation failed: {exc}") from exc
 
@@ -144,10 +336,9 @@ QUANTITY AND RATE RULES:
             raise ValueError("AI returned an empty BoQ response.")
 
         if finish_reason == "length":
-            raise ValueError(
-                "AI BoQ response was truncated at the completion token limit. "
-                "Reduce the source document size or increase the configured "
-                "completion budget."
+            raise AIContextLengthError(
+                "AI BoQ response reached the completion token limit for this "
+                "source segment."
             )
 
         try:

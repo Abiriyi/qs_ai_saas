@@ -19,7 +19,11 @@ from boq.api.views import (
 )
 from boq.models import BoQ, BoQItem, BoQItemReviewStatus, BoQSection
 from boq.services.generation_service import BoQGenerationService
-from boq.services.ai_generator import BoQAIGenerator
+from boq.services.ai_generator import (
+    AIContextLengthError,
+    AIResponseFormatError,
+    BoQAIGenerator,
+)
 from boq.services.drawing_vision_extractor import (
     DrawingVisionExtractor,
 )
@@ -78,6 +82,25 @@ class DrawingVisionResponseTests(SimpleTestCase):
             [("upper-left", b"one"), ("upper-right", b"two")],
             filename="plan.pdf",
             page_number=4,
+        )
+
+        self.assertEqual([region["region"] for region in regions], ["upper-left", "upper-right"])
+        self.assertEqual(client.chat.completions.create.call_count, 3)
+
+    def test_non_object_multi_region_response_is_also_split(self):
+        client = Mock()
+        client.chat.completions.create.side_effect = [
+            self._response("[]"),
+            self._response('{"dimensions": []}'),
+            self._response('{"dimensions": []}'),
+        ]
+
+        regions = DrawingVisionExtractor._extract_regions(
+            client,
+            "vision-model",
+            [("upper-left", b"one"), ("upper-right", b"two")],
+            filename="plan.pdf",
+            page_number=1,
         )
 
         self.assertEqual([region["region"] for region in regions], ["upper-left", "upper-right"])
@@ -205,6 +228,79 @@ class RateBuildUpValidationTests(SimpleTestCase):
 
 
 class BoQAIGeneratorPromptTests(SimpleTestCase):
+    def test_large_source_is_sent_in_multiple_ai_requests_and_merged(self):
+        generator = object.__new__(BoQAIGenerator)
+        generator.MAX_SOURCE_CHARS_PER_REQUEST = 8
+        calls = []
+
+        def generate_single(source):
+            calls.append(source.split("\n\n", 1)[-1])
+            return {
+                "sections": [
+                    {
+                        "name": "Concrete work",
+                        "items": [
+                            {
+                                "item_no": "A.1",
+                                "description": f"Concrete item {len(calls)}",
+                                "unit": "m3",
+                                "quantity_calculation": "2 * 3",
+                            }
+                        ],
+                    }
+                ],
+                "clarifications": [],
+            }
+
+        generator._generate_single = generate_single
+        result = generator.generate("first line\nsecond line\nthird line")
+
+        self.assertGreater(len(calls), 1)
+        self.assertEqual("".join(calls), "first line\nsecond line\nthird line")
+        self.assertEqual(len(result["sections"]), 1)
+        self.assertEqual(len(result["sections"][0]["items"]), len(calls))
+        self.assertEqual(
+            [item["item_no"] for item in result["sections"][0]["items"]],
+            [f"A.{index}" for index in range(1, len(calls) + 1)],
+        )
+
+    def test_context_error_recursively_splits_source_and_combines_results(self):
+        generator = object.__new__(BoQAIGenerator)
+        generator.MAX_SOURCE_CHARS_PER_REQUEST = 100
+        generator.MAX_CONTEXT_SPLIT_DEPTH = 4
+        calls = []
+
+        def generate_single(source):
+            calls.append(source)
+            if len(source) > 4:
+                raise AIContextLengthError("context too large")
+            return {"sections": [], "clarifications": []}
+
+        generator._generate_single = generate_single
+        result = generator._generate_with_context_splitting("abcdefgh", depth=0)
+
+        self.assertGreater(len(calls), 1)
+        self.assertEqual("".join(calls[1:]), "abcdefgh")
+        self.assertEqual(result, {"sections": [], "clarifications": []})
+
+    def test_provider_json_format_error_recursively_splits_source(self):
+        generator = object.__new__(BoQAIGenerator)
+        generator.MAX_CONTEXT_SPLIT_DEPTH = 4
+        calls = []
+
+        def generate_single(source):
+            calls.append(source)
+            if len(source) > 4:
+                raise AIResponseFormatError("invalid provider JSON")
+            return {"sections": [], "clarifications": []}
+
+        generator._generate_single = generate_single
+        result = generator._generate_with_context_splitting("abcdefgh", depth=0)
+
+        self.assertGreater(len(calls), 1)
+        self.assertEqual("".join(calls[1:]), "abcdefgh")
+        self.assertEqual(result, {"sections": [], "clarifications": []})
+
     def test_prompt_escapes_json_braces_and_uses_current_pricing_date(self):
         generator = object.__new__(BoQAIGenerator)
         generator.client = Mock()
