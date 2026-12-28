@@ -301,6 +301,40 @@ class BoQAIGeneratorPromptTests(SimpleTestCase):
         self.assertEqual("".join(calls[1:]), "abcdefgh")
         self.assertEqual(result, {"sections": [], "clarifications": []})
 
+    def test_invalid_ai_evidence_ids_are_dropped_and_unmeasured_items_become_clarifications(self):
+        generator = object.__new__(BoQAIGenerator)
+        generator.client = Mock()
+        generator.model = "test-model"
+        generator.client.chat.completions.create.return_value = SimpleNamespace(
+            choices=[
+                SimpleNamespace(
+                    message=SimpleNamespace(
+                        content=(
+                            '{"sections":[{"name":"Masonry","items":['
+                            '{"item_no":"A.1","description":"Measured blockwork",'
+                            '"unit":"m2","quantity_calculation":"2 * 3",'
+                            '"quantity":6,"rate":400,"source_evidence_ids":['
+                            '"c94c737d-6957-4cf3-8c2b-2b2b5502390c0"]},'
+                            '{"item_no":"A.2","description":"Unmeasured blockwork",'
+                            '"unit":"m2","quantity_calculation":"unknown",'
+                            '"quantity":null,"rate":400,"source_reference":"Plan A1",'
+                            '"source_evidence_ids":["c94c737d-6957-4cf3-8c2b-2b2b5502390c0"]}'
+                            ']}],"clarifications":[]}'
+                        )
+                    ),
+                    finish_reason="stop",
+                )
+            ]
+        )
+
+        result = generator.generate("drawing text")
+
+        self.assertEqual(len(result["sections"][0]["items"]), 1)
+        self.assertEqual(result["sections"][0]["items"][0]["source_evidence_ids"], [])
+        self.assertEqual(len(result["clarifications"]), 1)
+        self.assertIn("supported positive quantity", result["clarifications"][0]["question"])
+        self.assertEqual(result["clarifications"][0]["source_evidence_ids"], [])
+
     def test_prompt_escapes_json_braces_and_uses_current_pricing_date(self):
         generator = object.__new__(BoQAIGenerator)
         generator.client = Mock()
@@ -332,7 +366,7 @@ class BoQAIGeneratorPromptTests(SimpleTestCase):
                         content=(
                             '{"sections": [], "clarifications": '
                             '[{"question":"Confirm depth",'
-                            '"source_evidence_id":"evidence-id"}]}'
+                            '"source_evidence_id":"c94c737d-6957-4cf3-8c2b-2b2b5502390c"}]}'
                         )
                     ),
                     finish_reason="stop",
@@ -344,7 +378,7 @@ class BoQAIGeneratorPromptTests(SimpleTestCase):
 
         self.assertEqual(
             result["clarifications"][0]["source_evidence_ids"],
-            ["evidence-id"],
+            ["c94c737d-6957-4cf3-8c2b-2b2b5502390c"],
         )
 
     def test_reconciles_quantity_and_rate_from_ai_supplied_build_ups(self):

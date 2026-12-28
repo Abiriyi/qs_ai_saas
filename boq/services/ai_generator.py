@@ -2,8 +2,10 @@
 
 import json
 import logging
+import re
 from datetime import date
 from decimal import Decimal, InvalidOperation
+from uuid import UUID
 
 from django.conf import settings
 
@@ -159,7 +161,9 @@ class BoQAIGenerator:
             for section in result.get("sections", []):
                 if not isinstance(section, dict):
                     continue
-                name = str(section.get("name") or "Unclassified work")
+                name = BoQAIGenerator._canonical_section_name(
+                    str(section.get("name") or "Unclassified work")
+                )
                 if name not in sections_by_name:
                     combined = {**section, "name": name, "items": []}
                     sections_by_name[name] = combined
@@ -208,6 +212,52 @@ class BoQAIGenerator:
                 item["item_no"] = f"{prefix}.{item_index}"
 
         return {"sections": sections, "clarifications": clarifications}
+
+    @staticmethod
+    def _canonical_section_name(name: str) -> str:
+        """Group clear section-name aliases without assigning unverified codes."""
+        normalized = re.sub(r"\s+", " ", name.replace("–", "-").replace("—", "-")).strip()
+        normalized = re.sub(r"\s*\(\s*BESMM4R?\s*\d+\s*\)", "", normalized, flags=re.I)
+        normalized = re.sub(r"^\s*section\s+\d+\s*[-:]?\s*", "", normalized, flags=re.I)
+        normalized = re.sub(r"^\s*\d{2}(?:\s+\d{2}){1,2}\s*[-:]?\s*", "", normalized)
+        normalized = re.sub(r"\s*\(\s*\d{2}(?:\s+\d{2}){1,2}\s*\)\s*$", "", normalized)
+        lowered = normalized.lower()
+
+        if "street lighting" in lowered:
+            return "Electrical Installation - Street Lighting"
+        if any(term in lowered for term in ("distribution board", "distribution", "circuit")):
+            return "Electrical Installation - Distribution and Circuits"
+        if "door" in lowered and "window" in lowered:
+            return "Doors and Windows"
+        if any(term in lowered for term in ("gate", "fenc", "railing")):
+            return "External Works - Gates and Fencing"
+        if any(term in lowered for term in ("landscap", "planting", "palm tree")):
+            return "External Works - Landscaping"
+        if "roof" in lowered:
+            return "Roofing"
+        if "concrete" in lowered or "slab" in lowered:
+            return "Concrete Works"
+        if "steelwork" in lowered:
+            return "Structural Steelwork"
+        if any(term in lowered for term in ("sanitary", "toilet", "wash basin", "sink fixture")):
+            return "Sanitary Fixtures and Installation"
+        if any(term in lowered for term in ("plumbing", "water services", "water supply")):
+            return "Plumbing and Water Services"
+        if "fire" in lowered or "sprinkler" in lowered:
+            return "Fire Protection"
+        if "mechanical" in lowered and "electrical" in lowered:
+            return "Building Services - Mechanical and Electrical"
+        if "air conditioning" in lowered or "fan coil" in lowered:
+            return "Mechanical Services - Air Conditioning"
+        if any(term in lowered for term in ("mechanical ventilation", "mechanical - fan", "mechanical installation - fan")):
+            return "Mechanical Services - Ventilation and Fans"
+        if "electrical" in lowered or any(term in lowered for term in ("lighting point", "electrical symbol")):
+            return "Electrical Installation - Lighting and Accessories"
+        if any(term in lowered for term in ("structural element", "column", "post")):
+            return "Structural Work"
+        if "other services" in lowered:
+            return "Other Services"
+        return normalized or "Unclassified work"
 
     def _generate_single(self, text: str):
 
@@ -350,13 +400,13 @@ QUANTITY AND RATE RULES:
             raise ValueError("AI response must contain a sections list.")
 
         def normalize_evidence_ids(record):
-            """Accept the common singular AI spelling as a strict list alias."""
+            """Keep only valid UUID evidence references and normalize aliases."""
             singular = record.pop("source_evidence_id", None)
             ids = record.get("source_evidence_ids", [])
             if isinstance(ids, str):
                 ids = [ids]
             if not isinstance(ids, list):
-                return
+                ids = []
             if singular is not None:
                 if isinstance(singular, list):
                     ids.extend(singular)
@@ -364,9 +414,26 @@ QUANTITY AND RATE RULES:
                     ids.append(singular)
             unique_ids = []
             for evidence_id in ids:
-                if evidence_id not in unique_ids:
-                    unique_ids.append(evidence_id)
+                try:
+                    normalized_id = str(UUID(str(evidence_id)))
+                except (ValueError, TypeError, AttributeError):
+                    logger.warning(
+                        "Dropping malformed AI drawing evidence ID: %r",
+                        evidence_id,
+                    )
+                    continue
+                if normalized_id not in unique_ids:
+                    unique_ids.append(normalized_id)
             record["source_evidence_ids"] = unique_ids
+
+        def positive_decimal(value):
+            try:
+                result = Decimal(str(value))
+            except (InvalidOperation, ValueError, TypeError):
+                return False
+            return result.is_finite() and result > 0
+
+        invalid_item_clarifications = []
 
         # These are internal legacy metadata fields, not AI pricing inputs.
         # Ignore model-generated claims about whether values came from a
@@ -374,14 +441,70 @@ QUANTITY AND RATE RULES:
         for section in data["sections"]:
             if not isinstance(section, dict):
                 continue
+            retained_items = []
             for item in section.get("items", []):
                 if isinstance(item, dict):
                     item.pop("is_fallback", None)
                     item.pop("rate_source", None)
                     normalize_evidence_ids(item)
                     self._reconcile_ai_arithmetic(item)
+                    quantity_valid = positive_decimal(item.get("quantity"))
+                    rate_valid = positive_decimal(item.get("rate"))
+                    if not quantity_valid or not rate_valid:
+                        description = str(item.get("description") or "Unspecified work item")
+                        missing = []
+                        if not quantity_valid:
+                            missing.append(
+                                "a supported positive quantity (dimensions, count, or stated amount)"
+                            )
+                        if not rate_valid:
+                            missing.append("a valid positive AI-generated unit rate")
+                        invalid_item_clarifications.append(
+                            {
+                                "question": (
+                                    f"Resolve {description}: the AI response did not provide "
+                                    + " and ".join(missing)
+                                    + ". No quantity or price was substituted."
+                                ),
+                                "work_scope": description,
+                                "source_reference": item.get("source_reference"),
+                                "source_evidence": (
+                                    "The source item could not pass the positive quantity/rate "
+                                    "checks. Supply the missing measurement evidence or pricing "
+                                    "basis so it can be measured and priced by AI."
+                                ),
+                                "source_evidence_ids": list(
+                                    item.get("source_evidence_ids", [])
+                                ),
+                            }
+                        )
+                        logger.warning(
+                            "Omitting AI item %r from this BoQ response because %s%s is invalid; "
+                            "created a clarification.",
+                            item.get("item_no"),
+                            "quantity" if not quantity_valid else "",
+                            " and rate" if not rate_valid and not quantity_valid else (
+                                "rate" if not rate_valid else ""
+                            ),
+                        )
+                        continue
+                    retained_items.append(item)
+                else:
+                    logger.warning("Dropping non-object item from AI BoQ response.")
+            section["items"] = retained_items
 
-        for clarification in data.get("clarifications", []):
+        data["sections"] = [
+            section
+            for section in data["sections"]
+            if isinstance(section, dict) and section.get("items")
+        ]
+
+        clarifications = data.get("clarifications", [])
+        if not isinstance(clarifications, list):
+            clarifications = []
+        clarifications.extend(invalid_item_clarifications)
+        data["clarifications"] = clarifications
+        for clarification in data["clarifications"]:
             if isinstance(clarification, dict):
                 normalize_evidence_ids(clarification)
 
