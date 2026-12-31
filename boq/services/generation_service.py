@@ -111,6 +111,9 @@ class BoQGenerationService:
                 )
 
             raw_json = generator.generate(attempt_text)
+            raw_json = cls._group_sections(raw_json)
+            new_clarifications = cls._check_coverage(raw_json, project)
+            raw_json.setdefault("clarifications", []).extend(new_clarifications)
             logger.info(
                 "AI BoQ generation completed with model %s (attempt %d/2).",
                 generator.model,
@@ -280,5 +283,70 @@ class BoQGenerationService:
         )
 
         return safe_result
+
+
+    @staticmethod
+    def _group_sections(data: dict) -> dict:
+        """
+        Group items into standardized section names.
+        """
+        from boq.services.utils import normalize_section_name
+        
+        grouped = {}
+        for section in data.get("sections", []):
+            name = normalize_section_name(section.get("name", "Unclassified"))
+            if name not in grouped:
+                grouped[name] = []
+            grouped[name].extend(section.get("items", []))
+            
+        new_sections = []
+        for name, items in grouped.items():
+            new_sections.append({"name": name, "items": items})
+            
+        data["sections"] = new_sections
+        return data
+
+    @staticmethod
+    def _check_coverage(data: dict, project) -> list:
+        """
+        Checks for coverage gaps between drawing evidence and BoQ items.
+        """
+        try:
+            from boq.models import DrawingEvidence
+
+            evidence_ids = {
+                str(evidence.id)
+                for evidence in DrawingEvidence.objects.filter(
+                    document__project=project
+                )
+            }
+        except Exception:
+            # Database unavailable or project is not a real instance;
+            # cannot determine uncovered evidence, so skip coverage check.
+            return []
+
+        used_evidence_ids = set()
+        for section in data.get("sections", []):
+            for item in section.get("items", []):
+                used_evidence_ids.update(item.get("source_evidence_ids", []))
+
+        for clarification in data.get("clarifications", []):
+            used_evidence_ids.update(clarification.get("source_evidence_ids", []))
+
+        missing_evidence = evidence_ids - used_evidence_ids
+
+        new_clarifications = []
+        for evidence_id in missing_evidence:
+            new_clarifications.append(
+                {
+                    "question": "This drawing evidence was not covered in the BoQ. Please review and add relevant items if necessary.",
+                    "work_scope": "Uncovered drawing evidence",
+                    "source_reference": None,
+                    "source_evidence": "Uncovered evidence id: " + evidence_id,
+                    "source_evidence_ids": [evidence_id],
+                }
+            )
+
+        return new_clarifications
 
 
